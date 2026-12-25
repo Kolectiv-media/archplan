@@ -8,7 +8,7 @@ export const poate = () => 'serviceWorker' in navigator && 'PushManager' in wind
 const disp = () => { let d = localStorage.getItem('archplan_disp'); if (!d) { d = 'd' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('archplan_disp', d) } return d }
 const sw = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error('sw')), 6000))])
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-const cheiaServer = async () => { const r = await fetch('/api/push'); if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return null; return (await r.json()).cheie }
+export const cheiaServer = async () => { const r = await fetch('/api/push'); if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return null; return (await r.json()).cheie }
 const abonare = async () => { try { return poate() && Notification.permission === 'granted' ? await (await sw()).pushManager.getSubscription() : null } catch { return null } }
 
 // 'activ' | 'inactiv' | 'refuzat' | 'instaleaza' | 'indisponibil' | 'neconfigurat'

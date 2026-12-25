@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { starePush, activeazaPush, oprestePush, cheieNoua, eApple, instalata } from '../lib/push.js'
+import { cheiaServer, starePush, activeazaPush, oprestePush, cheieNoua, eApple, instalata } from '../lib/push.js'
 import { checkOwner } from '../lib/db.js'
 
 let evInstalare = null
@@ -7,7 +7,8 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInst
 
 export default function Notificari({ user, T, toast, scurt }) {
   const [s, setS] = useState(''), [run, setRun] = useState(false), [admin, setAdmin] = useState(false), [inst, setInst] = useState(!!evInstalare), [cheie, setCheie] = useState(''), [ascuns, setAscuns] = useState(() => scurt && !!sessionStorage.getItem('notif_ascuns')), [det, setDet] = useState(!scurt)
-  const vezi = () => starePush().then(setS, () => setS('indisponibil'))
+  const [lipsa, setLipsa] = useState(false)
+  const vezi = () => { cheiaServer().then(k => setLipsa(!k), () => {}); starePush().then(setS, () => setS('indisponibil')) }
   useEffect(() => { vezi(); checkOwner(user.email).then(setAdmin, () => {}); const g = () => setInst(true); window.addEventListener('se-poate-instala', g); return () => window.removeEventListener('se-poate-instala', g) }, [user.email])
   const btn = p => ({ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: `1px solid ${p ? T.accent : T.border}`, background: p ? T.accent : 'transparent', color: p ? '#fff' : T.text, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' })
   const p = { fontSize: 14, lineHeight: 1.5, margin: '0 0 10px', color: T.textMd }
@@ -27,7 +28,8 @@ export default function Notificari({ user, T, toast, scurt }) {
       {s === 'activ' && <><p style={p}>Active pe acest aparat.</p><button style={btn()} onClick={opr}>Oprește pe acest aparat</button></>}
       {s === 'refuzat' && <p style={p}>Sunt blocate din setările telefonului. {eApple() ? 'Deschide Configurări, apoi Notificări, ArchPlan, și permite-le.' : 'Permite-le din setările browserului pentru app.kolectiv.eu.'}</p>}
       {s === 'indisponibil' && <p style={p}>Browserul acesta nu suportă notificări. {eApple() ? 'E nevoie de iOS 16.4 sau mai nou.' : ''}</p>}
-      {s === 'neconfigurat' && (!admin ? <p style={p}>Notificările nu sunt pornite încă de administrator.</p> : <><p style={p}>Mai lipsește cheia de trimitere. Se pune o singură dată în Cloudflare, la variabila secretă VAPID_JWK. Nu o trimite nimănui.</p><button style={btn(true)} onClick={async () => { const k = await cheieNoua(); try { await navigator.clipboard.writeText(k); toast('Cheia a fost copiată') } catch { setCheie(k) } }}>Generează și copiază cheia</button>{cheie && <textarea readOnly aria-label="Cheia" value={cheie} onFocus={e => e.target.select()} rows={4} style={{ width: '100%', boxSizing: 'border-box', marginTop: 10, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, padding: 10, fontSize: 16 }} />}</>)}
+      {s === 'neconfigurat' && !admin && <p style={p}>Notificările nu sunt pornite încă de administrator.</p>}
+      {lipsa && admin && <div style={{ borderTop: s === 'neconfigurat' ? 0 : `1px solid ${T.border}`, paddingTop: s === 'neconfigurat' ? 0 : 12 }}><b style={{ fontSize: 15 }}>Pornirea notificărilor (administrator)</b><p style={p}>Mai lipsește cheia de trimitere. Se pune o singură dată în Cloudflare, la variabila secretă VAPID_JWK. Nu o trimite nimănui.</p><button style={btn(true)} onClick={async () => { const k = await cheieNoua(); try { await navigator.clipboard.writeText(k); toast('Cheia a fost copiată') } catch { setCheie(k) } }}>Generează și copiază cheia</button>{cheie && <textarea readOnly aria-label="Cheia" value={cheie} onFocus={e => e.target.select()} rows={4} style={{ width: '100%', boxSizing: 'border-box', marginTop: 10, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, padding: 10, fontSize: 16 }} />}</div>}
       {inst && !instalata() && <button style={{ ...btn(), marginTop: 10 }} onClick={async () => { evInstalare?.prompt(); evInstalare = null; setInst(false) }}>Instalează aplicația</button>}
     </section>)
 }
