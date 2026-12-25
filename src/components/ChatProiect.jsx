@@ -90,7 +90,7 @@ function Mesaj({ m, p, user, T, echipa, cap, leg, proiect, ales, setAles, sterge
 }
 
 // Lista de mesaje și câmpul de scris, folosite și în proiect, și în Mesaje
-function Flux({ msgs, proiecte, tinta, canal, echipe, user, T, toast, citit, multe, selector, onProiect, gol }) {
+function Flux({ msgs, proiecte, tinta, canal, echipe, user, T, toast, citit, multe, selector, onProiect, gol, faraMargine }) {
   const [text, setText] = useState(''), [ales, setAles] = useState(null), [cate, setCate] = useState(150), [, bate] = useState(0)
   const lista = useRef(null), inp = useRef(null), jos = useRef(true), eu = numeDin(user.displayName, user.email)
   const p = proiecte.find(x => x.id === tinta), echipa = echipe[tinta] || [], ultim = msgs[msgs.length - 1]?.id
@@ -123,13 +123,13 @@ function Flux({ msgs, proiecte, tinta, canal, echipe, user, T, toast, citit, mul
     <div ref={lista} role="log" aria-label="Mesaje" onScroll={e => { const l = e.currentTarget; jos.current = l.scrollHeight - l.scrollTop - l.clientHeight < 80 }} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 14px' }}>
       {msgs.length > cate && <button onClick={() => setCate(cate + 150)} style={{ display: 'block', margin: '0 auto 10px', minHeight: 40, padding: '6px 14px', borderRadius: 8, border: `1px solid ${T.border}`, background: 'transparent', color: T.text, fontSize: 14, fontFamily: 'inherit' }}>Arată mai vechi</button>}
       {!msgs.length && <p style={{ textAlign: 'center', color: T.textMd, fontSize: 14, paddingTop: 28 }}>{gol}</p>}
-      {vizibile.map((m, i) => { const zz = ziua(new Date(m.createdAt || Date.now())), nou = zz !== z; z = zz; const a = vizibile[i - 1]; return <Mesaj key={m.id} {...{ m, user, T, ales, setAles, sterge, onProiect }} p={proiecte.find(x => x.id === m.pid)} echipa={echipe[m.pid] || []} cap={nou && zz} leg={nou || a?.uid !== m.uid || a?.pid !== m.pid} proiect={multe} /> })}
+      {vizibile.map((m, i) => { const zz = ziua(new Date(m.createdAt || Date.now())), nou = zz !== z; z = zz; const a = vizibile[i - 1]; return <Mesaj key={m.id} {...{ m, user, T, ales, setAles, sterge, onProiect }} p={proiecte.find(x => x.id === m.pid)} echipa={echipe[m.pid] || []} cap={nou && zz} leg={nou || a?.uid !== m.uid || a?.pid !== m.pid} proiect={multe && (nou || a?.pid !== m.pid || a?.canal !== m.canal)} /> })}
     </div>
     {propuneri.length > 0 && <div style={{ display: 'flex', gap: 6, padding: '8px 12px 0', flexWrap: 'wrap', flex: 'none' }}>{propuneri.map(m => <button key={m.uid} onClick={() => { setText(text.replace(/@([^\s@]*)$/, '@' + numeDin(m.name, m.email) + ' ')); inp.current?.focus() }} style={pil(T)}>@{numeDin(m.name, m.email)}</button>)}</div>}
-    <div style={{ padding: '8px 12px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: `1px solid ${T.border}`, background: T.sidebar, flex: 'none' }}>
-      {selector}
+    <div style={{ padding: faraMargine ? '8px 12px' : '8px 12px calc(8px + env(safe-area-inset-bottom, 0px))', borderTop: `1px solid ${T.border}`, background: T.sidebar, flex: 'none' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-        <textarea ref={inp} rows={Math.min(5, Math.max(1, text.split('\n').length, Math.ceil(text.length / 38)))} value={text} onChange={e => setText(e.target.value)} aria-label="Mesaj" placeholder="Scrie un mesaj" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); trimite() } }} style={{ flex: 1, minWidth: 0, resize: 'none', background: T.panel, border: `1px solid ${T.border}`, borderRadius: 12, padding: '10px 14px', color: T.text, fontSize: 16, lineHeight: 1.35, fontFamily: 'inherit', boxSizing: 'border-box' }} />
+        <div className="camp-mesaj" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', background: T.panel, border: `1px solid ${T.border}`, borderRadius: 12 }}>{selector}
+          <textarea ref={inp} rows={Math.min(5, Math.max(1, text.split('\n').length, Math.ceil(text.length / (selector ? 24 : 34))))} value={text} onChange={e => setText(e.target.value)} aria-label="Mesaj" placeholder="Scrie un mesaj" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); trimite() } }} style={{ flex: 1, minWidth: 0, resize: 'none', background: 'transparent', border: 0, outline: 'none', padding: '11px 12px', color: T.text, fontSize: 16, lineHeight: 1.35, fontFamily: 'inherit', boxSizing: 'border-box' }} /></div>
         <button onClick={trimite} onMouseDown={e => e.preventDefault()} disabled={!text.trim()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 12, border: 0, background: '#1f5fbf', color: '#fff', fontWeight: 700, fontSize: 15, opacity: text.trim() ? 1 : .5, cursor: 'pointer', fontFamily: 'inherit' }}>Trimite</button></div>
     </div></>
 }
@@ -154,7 +154,7 @@ export default function ChatProiect({ project, user, T, toast, citit, inaltime, 
 }
 
 // Toate conversațiile într-un singur loc; fiecare mesaj spune despre ce proiect este
-export function Mesaje({ proiecte, user, T, toast, citit, pid, inaltime, onMesajNou, onDeschide }) {
+export function Mesaje({ proiecte, user, T, toast, citit, pid, inaltime, onMesajNou, onDeschide, faraMargine }) {
   const [f, setF] = useState(pid || ''), [despre, setDespre] = useState(() => localStorage.getItem('archplan_despre') || ''), [echipe, setEchipe] = useState({})
   useEffect(() => { if (pid !== undefined && pid !== null) setF(pid) }, [pid])
   const ids = proiecte.map(p => p.id).join()
@@ -164,18 +164,19 @@ export function Mesaje({ proiecte, user, T, toast, citit, pid, inaltime, onMesaj
   useSunet(msgs, user, onMesajNou)
   const ultimul = msgs[msgs.length - 1]?.pid, tinta = activ || (proiecte.some(p => p.id === despre) ? despre : ultimul || (proiecte.length === 1 ? proiecte[0].id : ''))
   const ord = useMemo(() => { const t = Object.fromEntries(proiecte.map(p => [p.id, Math.max(0, ...mesaje(p).map(m => m.createdAt || 0))])); return [...proiecte].sort((a, b) => t[b.id] - t[a.id]) }, [proiecte])
-  const cu = (echipe[tinta] || []).filter(m => m.uid !== user.uid)
+  // „PUD 1 - Locuințe Cernica” devine „PUD 1”, dacă nu se confundă cu alt proiect
+  const scurt = id => { const f = p => p.name.split(/\s+[-–—]\s+/)[0], p = proiecte.find(x => x.id === id); return p ? (proiecte.filter(x => f(x) === f(p)).length > 1 ? p.name : f(p)) : '' }
   if (!proiecte.length) return <p style={{ padding: 24, fontSize: 14, color: T.textMd }}>Conversațiile apar aici după ce ai un proiect.</p>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: inaltime || '100%', minHeight: 0, color: T.text, background: T.bg }}>
       <div style={{ display: 'flex', gap: 6, padding: '8px 12px', borderBottom: `1px solid ${T.border}`, overflowX: 'auto', scrollbarWidth: 'none', flex: 'none' }}>
         <button aria-pressed={!activ} onClick={() => setF('')} style={pil(T, !activ)}>Toate</button>
-        {ord.map(p => <button key={p.id} aria-pressed={activ === p.id} onClick={() => setF(p.id)} style={pil(T, activ === p.id)}>{p.name}<Nr T={T} n={necitite(p, citit, user.uid)} /></button>)}
+        {ord.map(p => <button key={p.id} aria-pressed={activ === p.id} onClick={() => setF(p.id)} style={pil(T, activ === p.id)}>{scurt(p.id)}<Nr T={T} n={necitite(p, citit, user.uid)} /></button>)}
+        {activ && <button onClick={() => onDeschide(activ)} style={{ ...pil(T), border: 0, color: T.accent, fontWeight: 600 }}>Deschide proiectul</button>}
       </div>
       <Flux {...{ msgs, user, T, toast, citit, echipe, proiecte, tinta }} canal="general" multe={!activ} onProiect={setF} gol="Niciun mesaj încă. Alege proiectul și scrie primul."
-        selector={<div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, fontSize: 13, color: T.textMd }}>
-          {activ ? <button onClick={() => onDeschide(activ)} style={{ background: 'none', border: 0, padding: '6px 0', color: T.accent, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Deschide proiectul</button>
-            : <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1, minWidth: 0 }}>Despre<select value={tinta} onChange={e => { setDespre(e.target.value); localStorage.setItem('archplan_despre', e.target.value) }} style={{ flex: 1, minWidth: 0, maxWidth: 360, minHeight: 40, background: T.panel, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, padding: '6px 10px', fontSize: 16, fontWeight: 600, fontFamily: 'inherit' }}>{!tinta && <option value="">Alege proiectul</option>}{proiecte.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {tinta && <span style={{ marginLeft: 'auto', textAlign: 'right' }}>{cu.length === 0 ? 'Doar tu în echipă' : cu.length === 1 ? `Vede ${numeDin(cu[0].name, cu[0].email)}` : `Văd ${cu.length} colegi`}</span>}</div>} />
+        faraMargine={faraMargine} selector={!activ && <span style={{ position: 'relative', flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: 110, height: 30, margin: '7px 0 7px 7px', padding: '0 8px', borderRadius: 7, background: T.accentBg, color: T.accent, fontSize: 13, fontWeight: 700 }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tinta ? scurt(tinta) : 'Proiect'}</span><svg aria-hidden="true" width="9" height="6" viewBox="0 0 9 6" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ flex: 'none' }}><path d="M1 1l3.5 3.5L8 1" /></svg>
+          <select aria-label="Despre" value={tinta} onChange={e => { setDespre(e.target.value); localStorage.setItem('archplan_despre', e.target.value) }} style={{ position: 'absolute', inset: '-7px 0', width: '100%', height: 44, opacity: 0, fontSize: 16, cursor: 'pointer' }}>{!tinta && <option value="">Alege proiectul</option>}{proiecte.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></span>} />
     </div>)
 }

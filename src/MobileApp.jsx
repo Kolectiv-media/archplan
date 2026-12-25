@@ -1712,7 +1712,7 @@ export default function MobileApp() {
           ) : view === 'mesaje' ? (
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
               <div style={{ padding: '0 12px', flex: 'none' }}><Notificari user={user} T={T} toast={toast} scurt /></div>
-              <div style={{ flex: 1, minHeight: 0 }}><Mesaje key={mesPid} pid={mesPid} proiecte={toate} user={user} T={T} toast={toast} citit={citit} onDeschide={id => handleSelectProject({ id })} /></div>
+              <div style={{ flex: 1, minHeight: 0 }}><Mesaje key={mesPid} faraMargine pid={mesPid} proiecte={toate} user={user} T={T} toast={toast} citit={citit} onDeschide={id => handleSelectProject({ id })} /></div>
             </div>
           ) : view === 'oferte' ? (
             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
