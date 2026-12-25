@@ -1,5 +1,5 @@
 // src/MobileApp.jsx — Mobile-optimized React app for ArchPlan
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import {
   Layers, Building2, User, ArrowLeft, MoreVertical, Plus, Search,
   Send, Check, X, ChevronRight, LogOut, Sun, Moon, Monitor,
@@ -22,6 +22,8 @@ import {
   inviteToProject
 } from './lib/db.js'
 import { sendMentionEmail } from './lib/emailService.js'
+
+const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const uid = () => Math.random().toString(36).slice(2, 8)
@@ -956,6 +958,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
     { id: 'faze', label: 'Faze' },
     { id: 'avize', label: 'Avize' },
     { id: 'specialitati', label: 'Specialități' },
+    { id: 'documente', label: 'Documente' },
     { id: 'chat', label: 'Chat' },
   ]
 
@@ -1026,6 +1029,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
         {tab === 'faze' && <FazeTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
         {tab === 'avize' && <AvizeTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
         {tab === 'specialitati' && <SpecialitatiTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
+        {tab === 'documente' && <Suspense fallback={<div style={{ padding: 16, color: T.textMd }}>Se încarcă…</div>}><Documente key={project.id} project={project} onSave={d => updateProject(ownerUid, project.id, { documente: d })} T={T} /></Suspense>}
         {tab === 'chat' && <ChatTab project={project} ownerUid={ownerUid} user={user} T={T} toast={toast} />}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Bell, Plus, Search, ChevronRight, AlertTriangle, CheckCircle, Clock,
@@ -13,6 +13,8 @@ import { COMPANY } from './lib/constants.js'
 import LoginPage from './pages/LoginPage.jsx'
 import { listenProjects, updateProject, createProject, listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects } from './lib/db.js'
 import { sendMentionEmail, sendAccessRequestEmail, sendInvitationEmail } from './lib/emailService.js'
+
+const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 /* ─── THEME ─────────────────────────────────────────────────────────────────── */
 const DARK = {
@@ -1427,6 +1429,7 @@ const TABS=[
   {id:"faze",        label:"Faze",         I:Layers},
   {id:"avize",       label:"Avize",        I:Building2},
   {id:"specialitati",label:"Specialități", I:CheckSquare},
+  {id:"documente",   label:"Documente",    I:FileText},
   {id:"gantt",       label:"Timeline",     I:BarChart2},
   {id:"chat",        label:"Chat",         I:MessageSquare},
   {id:"contract",    label:"Contract",     I:FileText,    locked:true},
@@ -2135,7 +2138,7 @@ export default function App(){
   const location = useLocation()
   const _pp = location.pathname.split('/').filter(Boolean)
   const _rawKey = _pp[0]==='p' && _pp[1] ? _pp[1] : null
-  const VALID_TABS = new Set(['faze','avize','specialitati','gantt','chat','contract'])
+  const VALID_TABS = new Set(['faze','avize','specialitati','documente','gantt','chat','contract'])
   const tab = (_rawKey && _pp[2] && VALID_TABS.has(_pp[2])) ? _pp[2] : 'faze'
 
   const [projects,setProjects]=useState([]);
@@ -3179,6 +3182,7 @@ export default function App(){
                   </div>
                 </div>
               )}
+              {tab==="documente"&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
               {tab==="chat"&&<Chat project={sel} T={T} currentUser={CURRENT_USER} showToast={showToast} approvedUsers={approvedUsers} ownerUid={sel._isCollab?sel.ownerUid:user.uid} onNewMsg={()=>setChatUnreadProjects(s=>new Set([...s,sel.id]))}/>}
               {tab==="contract"&&<ContractView project={sel} T={T} onUpdate={(data)=>{
                 if(!user) return
