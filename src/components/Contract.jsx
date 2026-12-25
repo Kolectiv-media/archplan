@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { situatie, suma, lei } from '../lib/bani.js'
+import { situatie, suma, lei, control, STARE, pct } from '../lib/bani.js'
+import ControlCost, { culoareStare } from './ControlCost.jsx'
 
 export const STARI = { emisa: 'Emisă', incasata: 'Încasată', restanta: 'Restantă' }
 const GOL = { nr: '', data: '', suma: '', status: 'emisa' }
@@ -7,7 +8,8 @@ const zi = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().joi
 
 export default function Contract({ project, onSave, T }) {
   const [c, setC] = useState(project.contract || {})
-  const [stare, setStare] = useState('')
+  const [stare, setStare] = useState(''), [vedere, setVedere] = useState('contract')
+  const cheltuieli = Object.values(project.cheltuieli || {})
   const [nou, setNou] = useState(null), [err, setErr] = useState('')
   const facturi = Array.isArray(project.facturi) ? project.facturi : Object.values(project.facturi || {})
   const timer = useRef(null), ultim = useRef(c), save = useRef(onSave); save.current = onSave
@@ -31,7 +33,8 @@ export default function Contract({ project, onSave, T }) {
   return (
     <div style={{ padding: 16, color: T.text }}>
       <div role="status" style={{ fontSize: 13, color: T.textMd, minHeight: 20 }}>{stare}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 14, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '4px 0 14px', maxWidth: 520 }}>{[['contract', 'Contract și facturi'], ['cost', 'Cheltuieli și profit']].map(([k, l]) => <button key={k} aria-pressed={vedere === k} onClick={() => setVedere(k)} style={{ ...btn(), padding: '8px 6px', ...(vedere === k ? { border: `1px solid ${T.accent}`, color: T.accent, background: T.accentBg } : {}) }}>{l}</button>)}</div>
+      {vedere === 'cost' ? <ControlCost {...{ c, upd, cheltuieli, facturi, scrie, T }} laContract={() => setVedere('contract')} /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 14, alignItems: 'start' }}>
         <section style={card}><h3 style={{ fontSize: 16, margin: '0 0 14px' }}>Date contract</h3>
           {[['Număr contract', 'nr'], ['Data contractului', 'dataContract'], ['Valoare totală (RON)', 'valoare'], ['Termen de plată', 'termenPlata']].map(([l, k]) =>
             <label key={k} style={lab}>{l}<input inputMode={k === 'valoare' ? 'decimal' : undefined} value={c[k] || ''} onChange={e => upd(k, e.target.value)} style={inp} /></label>)}
@@ -54,22 +57,27 @@ export default function Contract({ project, onSave, T }) {
               <button onClick={() => window.confirm(`Ștergi factura ${f.nr}?`) && scrie({ facturi: facturi.filter(x => x.id !== f.id) })} style={btn()}>Șterge</button></div>
           </div>)}
         </section>
-      </div>
+      </div>}
     </div>)
 }
 
 export function Financiar({ projects, T, onSelect }) {
-  const r = projects.map(p => ({ p, n: Object.keys(p.facturi || {}).length, v: suma(p.contract?.valoare), ...situatie(Object.values(p.facturi || {})) }))
-  const t = r.reduce((a, x) => ({ total: a.total + x.total, incasat: a.incasat + x.incasat, restant: a.restant + x.restant }), { total: 0, incasat: 0, restant: 0 })
+  const r = projects.map(p => ({ p, n: Object.keys(p.facturi || {}).length, ...situatie(Object.values(p.facturi || {})), k: control(p.contract, p.cheltuieli, p.facturi) }))
+  const s = f => r.reduce((a, x) => a + f(x), 0), cu = r.filter(x => x.k.marja !== null && x.k.areDate)
+  const total = s(x => x.total), incasat = s(x => x.incasat), val = cu.reduce((a, x) => a + x.k.valoare, 0), prof = cu.reduce((a, x) => a + x.k.profit, 0)
+  const ord = { pierdere: 0, sub: 1, bine: 2, fara: 3 }
+  const casete = [['Facturat', lei(total)], ['Încasat', lei(incasat), incasat && T.green], ['De încasat', lei(total - incasat), total - incasat && T.amber], ['Din care restant', lei(s(x => x.restant)), s(x => x.restant) && T.red], ['Cheltuieli', lei(s(x => x.k.cheltuit))], ['Profit estimat', cu.length ? `${lei(prof)} (${pct(prof / val * 100)})` : 'fără date', cu.length && (prof < 0 ? T.red : T.green)]]
   return (
     <div style={{ color: T.text }}>
       <h2 style={{ fontSize: 17, margin: '0 0 12px' }}>Situație financiară</h2>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, margin: '0 0 16px' }}>
-        {[['Facturat', t.total, T.text], ['Încasat', t.incasat, T.green], ['De încasat', t.total - t.incasat, T.amber], ['Din care restant', t.restant, T.red]].map(([l, v, c]) => <div key={l} style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 12 }}><dt style={{ fontSize: 13, color: T.textMd }}>{l}</dt><dd style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 700, color: v ? c : T.text }}>{lei(v)}</dd></div>)}
+      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, margin: '0 0 8px' }}>
+        {casete.map(([l, v, c]) => <div key={l} style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 12, minWidth: 0 }}><dt style={{ fontSize: 13, color: T.textMd }}>{l}</dt><dd style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 700, color: c || T.text }}>{v}</dd></div>)}
       </dl>
-      {r.map(({ p, n, v, total, incasat }) => <button key={p.id} onClick={() => onSelect(p)} style={{ display: 'block', width: '100%', textAlign: 'left', background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 14, marginBottom: 8, color: T.text, cursor: 'pointer', fontFamily: 'inherit' }}>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{p.name}</div>
-        <div style={{ fontSize: 14, color: T.textMd, marginTop: 4 }}>{n ? `Facturat ${lei(total)}, încasat ${lei(incasat)}` : 'Nicio factură'}{v > 0 && `. Contract: ${lei(v)}`}</div>
+      <p style={{ fontSize: 13, color: T.textMd, margin: '0 0 16px' }}>{cu.length ? `Profitul este calculat pentru ${cu.length} din ${r.length} proiecte, cele cu valoare de contract și cheltuieli sau buget.` : 'Profitul apare după ce un proiect are valoarea contractului și cheltuieli sau buget.'}</p>
+      {r.sort((a, b) => (a.k.areDate ? ord[a.k.stare] : 4) - (b.k.areDate ? ord[b.k.stare] : 4)).map(({ p, n, total, incasat, k }) => <button key={p.id} onClick={() => onSelect(p)} style={{ display: 'block', width: '100%', textAlign: 'left', background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 14, marginBottom: 8, color: T.text, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 15, fontWeight: 700 }}><span>{p.name}</span>{k.marja !== null && k.areDate && <span style={{ color: culoareStare(T, k.stare), whiteSpace: 'nowrap' }}>{pct(k.marja)}</span>}</span>
+        <span style={{ display: 'block', fontSize: 14, color: T.textMd, marginTop: 4 }}>{n ? `Facturat ${lei(total)}, încasat ${lei(incasat)}` : 'Nicio factură'}{k.valoare > 0 && `. Contract: ${lei(k.valoare)}`}</span>
+        {k.areDate && <span style={{ display: 'block', fontSize: 14, marginTop: 2, color: T.textMd }}>Cheltuit {lei(k.cheltuit)}. <b style={{ color: culoareStare(T, k.stare) }}>{STARE[k.stare]}{k.marja !== null && `, profit estimat ${lei(k.profit)}`}</b></span>}
       </button>)}
       {!r.length && <div style={{ fontSize: 14, color: T.textMd }}>Niciun proiect.</div>}
     </div>)

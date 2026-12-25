@@ -84,7 +84,7 @@ function Editor({ user, T, S, set, oferte, init, onBack, onCopie, onProiect, onD
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
         <button style={S.btn()} onClick={onBack}>Toate ofertele</button><div style={{ flex: '1 1 110px' }}><b style={{ fontSize: 16 }}>{o.nr}</b><div role="status" style={S.mic}>{stare}</div></div>
         <button style={S.btn(true)} onClick={() => setTrimite(true)}>Trimite oferta</button></div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>{[['date', 'Completare'], ['foaie', 'Cum arată']].map(([k, l]) => <button key={k} aria-pressed={vedere === k} onClick={() => setVedere(k)} style={{ ...S.btn(), ...(vedere === k ? { borderColor: T.accent, color: T.accent } : {}) }}>{l}</button>)}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>{[['date', 'Completare'], ['foaie', 'Cum arată']].map(([k, l]) => <button key={k} aria-pressed={vedere === k} onClick={() => setVedere(k)} style={{ ...S.btn(), ...(vedere === k ? { border: `1px solid ${T.accent}`, color: T.accent } : {}) }}>{l}</button>)}</div>
       {veche && <p style={{ ...S.card, borderColor: T.amber, fontSize: 14 }}>Ai modificat oferta după ce ai trimis-o. Clientul vede încă varianta veche, până apeși din nou „Trimite oferta”.</p>}
 
       {vedere === 'foaie' ? <div style={{ borderRadius: 6, overflow: 'hidden' }}><Foaie o={publica(o)} /></div> : <>
