@@ -210,7 +210,7 @@ export const createShareLink = async (ownerUid, projectId, config, projectSnapsh
   const r = push(ref(rtdb, 'sharedProjects'))
   await set(r, {
     ownerUid, projectId, config,
-    project: projectSnapshot,
+    project: publicProject(projectSnapshot, config),
     createdAt: serverTimestamp()
   })
   return r.key
@@ -238,16 +238,27 @@ const _slug = str =>
 export const clientToken = (project) =>
   `${_slug(project.name)}-${_slug(project.client || '')}-${String(project.id || '').slice(-5)}`
 
+// Ce vede clientul: doar câmpurile afișate în pagina partajată, doar secțiunile alese.
+// Contractul, facturile, chatul, membrii și atașamentele nu intră niciodată aici.
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] !== undefined && o[k] !== null).map(k => [k, o[k]]))
+export const publicProject = (project, config = {}) => {
+  const c = { showPhases: true, showAvize: true, showSpec: true, ...config }
+  const out = pick(project, ['name', 'client', 'location', 'type', 'startDate', 'clientNote'])
+  if (c.showPhases) out.phases = toArr(project.phases).map(x => pick(x, ['phaseId', 'name', 'group', 'status', 'startDate', 'endDate']))
+  if (c.showAvize) out.avize = toArr(project.avize).map(x => pick(x, ['avizId', 'instId', 'customName', 'status', 'dosarNr', 'submissionDate', 'estimatedDate', 'emissionDate', 'expiryDate']))
+  if (c.showSpec) out.specialitati = toArr(project.specialitati).map(x => pick(x, ['specId', 'name', 'status', 'dueDate', 'responsible']))
+  return out
+}
+
 // Slug token = only lowercase letters, digits, hyphens, short
 export const isSlugToken = (token) => /^[a-z0-9][a-z0-9-]{2,60}[a-z0-9]$/.test(token)
 
 export const publishClientView = async (token, ownerUid, projectId, project, config = {}) => {
-  const { _isCollab, ownerUid: _b, ownerEmail, id, ...pub } = project
   // JSON roundtrip is the safest way to strip undefined, Firebase sentinels, functions
   const clean = JSON.parse(JSON.stringify({
     ownerUid, projectId,
     config: { showPhases: true, showAvize: true, showSpec: true, ...config },
-    project: pub,
+    project: publicProject(project, config),
     updatedAt: Date.now(),
   }))
   await setDoc(doc(fsdb, 'sharedProjects', token), clean)
@@ -266,9 +277,8 @@ export const listenSharedProject = (token, cb) =>
 
 // Fallback: encode all project data directly in the URL (no DB needed)
 export const encodeShareToken = (project, config = {}, clientNote = '') => {
-  const { _isCollab, ownerUid, ownerEmail, id, ...pub } = project
   const payload = JSON.parse(JSON.stringify({
-    ...pub,
+    ...publicProject(project, config),
     _note: clientNote.trim() || null,
     _cfg: { showPhases: true, showAvize: true, showSpec: true, ...config }
   }))

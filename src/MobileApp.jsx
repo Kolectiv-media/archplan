@@ -219,7 +219,7 @@ const Chip = ({ label, color, onClick, small }) => (
 
 // ── ProgressBar ───────────────────────────────────────────────────────────────
 const ProgressBar = ({ pct, T, height = 4 }) => (
-  <div style={{ height, background: T.border, borderRadius: height, overflow: 'hidden' }}>
+  <div style={{ height, flex: 1, background: T.border, borderRadius: height, overflow: 'hidden' }}>
     <div style={{ height: '100%', width: `${pct}%`, background: pct === 100 ? T.green : T.accent, borderRadius: height, transition: 'width .3s' }} />
   </div>
 )
