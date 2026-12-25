@@ -5,7 +5,7 @@ import {
   Send, Check, X, ChevronRight, LogOut, Sun, Moon, Monitor,
   CheckCircle, Clock, Circle, AlertCircle, FileText, Trash2,
   UserPlus, Users, Bell, CalendarDays, Share2, BarChart2,
-  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet
+  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet, Receipt
 } from 'lucide-react'
 import { useAuth } from './hooks/useAuth.jsx'
 import { useTheme } from './hooks/useTheme.jsx'
@@ -27,6 +27,7 @@ import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 import TimelineMobil from './components/TimelineMobil.jsx'
 
+const Oferte = lazy(() => import('./oferte/Oferte.jsx'))
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1829,6 +1830,7 @@ export default function MobileApp() {
   const TABS = [
     { id: 'projects', label: 'Proiecte', Icon: Layers },
     { id: 'today', label: 'Azi', Icon: CalendarDays },
+    { id: 'oferte', label: 'Oferte', Icon: Receipt },
     { id: 'financiar', label: 'Financiar', Icon: Wallet },
     { id: 'profile', label: 'Profil', Icon: User },
   ]
@@ -1901,6 +1903,14 @@ export default function MobileApp() {
             />
           ) : view === 'today' ? (
             <TodayScreen projects={projects} collabProjects={collabProjects} T={T} onSelectProject={handleSelectProject} />
+          ) : view === 'oferte' ? (
+            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+              <Suspense fallback={<div style={{ color: T.textMd }}>Se încarcă…</div>}>
+                <Oferte user={user} T={T} deschis={deschis} cereCod={cereCod} toast={toast}
+                  onProiect={async d => (await createProject(user.uid, { ...d, phases: mkPhases(d.startDate), avize: mkAvize(d.startDate), specialitati: [] })).key}
+                  onDeschideProiect={id => handleSelectProject({ id })} />
+              </Suspense>
+            </div>
           ) : view === 'financiar' ? (
             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
               {deschis ? <Financiar projects={projects} T={T} onSelect={p => handleSelectProject(p, 'contract')} /> : <Blocat T={T} onClick={() => cereCod(() => {})} />}

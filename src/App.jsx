@@ -17,6 +17,7 @@ import { sendMentionEmail, sendAccessRequestEmail, sendInvitationEmail } from '.
 import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 
+const Oferte = lazy(() => import('./oferte/Oferte.jsx'))
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 /* ─── THEME ─────────────────────────────────────────────────────────────────── */
@@ -2469,6 +2470,7 @@ export default function App(){
                 {id:'arhitectura', label:'Arhitectură', color:'#f85149'},
                 {id:'urbanism',    label:'Urbanism',    color:'#3fb950'},
                 {id:'avize',       label:'Avize',       color:'#58a6ff'},
+                {id:'oferte',      label:'Oferte',      color:'#f0883e'},
                 {id:'financiar',   label:'Financiar',   color:'#d29922', locked:true},
               ].map(s=>(
                 <button key={s.id} onClick={()=>s.locked?requirePin(()=>setNavSection(s.id),'Secțiunea financiară este protejată.'):setNavSection(s.id)}
@@ -2761,6 +2763,12 @@ export default function App(){
                   : projects
                 return navSection==='avize' ? (
                   <AvizeDashboard projects={projects} T={T} onNavigate={(projId,tab,avizId)=>navTo(projId,tab,avizId||null)}/>
+                ) : navSection==='oferte' ? (
+                  <Suspense fallback={<div style={{color:T.textMd}}>Se încarcă…</div>}>
+                    <Oferte user={user} T={T} deschis={adminUnlocked} cereCod={fn=>requirePin(fn,'Scrie codul pentru Tarife.')} toast={m=>showToast(m,T.green)}
+                      onProiect={async d=>(await createProject(user.uid,{...d,slug:`${slugify(d.name)}-${Date.now().toString(36).slice(-4)}`,phases:mkPhases(d.startDate,Array(10).fill('pending')),avize:mkAvize(d.startDate),members:[{id:user.uid,name:CURRENT_USER.name,email:CURRENT_USER.email,role:'owner'}],acAttachments:[]})).key}
+                      onDeschideProiect={id=>{setNavSection('toate');navTo(id,'faze',null)}}/>
+                  </Suspense>
                 ) : navSection==='financiar' ? (
                   <Financiar projects={projects.filter(p=>!p._isCollab)} T={T} onSelect={p=>navTo(p.id,'contract',null)}/>
                 ) : (()=>{
