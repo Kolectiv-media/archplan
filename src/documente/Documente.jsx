@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
+import { cerereWord } from './cerere.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
 const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, mod: Date.now() })
@@ -133,8 +134,9 @@ export default function Documente({ project, onSave, T }) {
   const descarca = async () => {
     setMsg('Pregătesc fișierul…')
     try {
-      const D = await import('docx')
-      const b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, DOCUMENTE[doc].titlu, doc === 'cerere'))
+      let b
+      if (doc === 'cerere') b = await cerereWord(P)
+      else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, DOCUMENTE[doc].titlu)) }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = `${[P.v.nr, DOCUMENTE[doc].t].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ')}.docx`
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
@@ -167,7 +169,7 @@ export default function Documente({ project, onSave, T }) {
 
       {mod === 'doc' && <>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}><button onClick={descarca} style={btn(true)}>Descarcă Word</button><span role="status" style={mic}>{msg}</span></div>
-        <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} /></>}
+{doc === 'cerere' ? <Oficial P={P} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
 
       {mod === 'ver' && <>
         {verificari(doc, P).map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
@@ -182,7 +184,7 @@ function Foaie({ P, doc, onGol }) {
   return (
     <div style={{ background: '#fff', color: '#111', padding: 'clamp(14px,4%,44px)', fontSize: 15, lineHeight: 1.5, fontFamily: '"Century Gothic",Futura,Jost,sans-serif', borderRadius: 4 }}>
       {doc !== 'cerere' && <div style={{ background: '#e8e8e8', textAlign: 'right', padding: '4px 6px', fontSize: 12 }}><b style={{ display: 'block' }}>{[P.v.nr, P.v.denumire].filter(Boolean).join(' – ')}</b>{[P.v.adresa, P.v.localitate, P.v.judet].filter(Boolean).join(', ')}</div>}
-      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 19, margin: doc === 'cerere' ? '8px 0 14px' : '30px 0' }}>{DOCUMENTE[doc].titlu}{doc !== 'cerere' && <div style={{ fontSize: 16, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
+      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 19, margin: '30px 0' }}>{DOCUMENTE[doc].titlu}{doc !== 'cerere' && <div style={{ fontSize: 16, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
       {B.map((b, i) => {
         if (b.t === 'h1') return <h3 key={i} style={{ fontSize: 18, margin: '24px 0 10px' }}>{b.n} {b.s}</h3>
         if (b.t === 'h2') return <h4 key={i} style={{ fontSize: 14, background: '#ddd', padding: '3px 6px', margin: '16px 0 8px' }}>{b.n} {b.s}</h4>
@@ -196,4 +198,24 @@ function Foaie({ P, doc, onGol }) {
         return null
       })}
     </div>)
+}
+
+// Previzualizarea formularului oficial: chiar fișierul Word, afișat pe ecran
+function Oficial({ P, T, lipsa, mergi }) {
+  const loc = useRef(null), cadru = useRef(null), [stare, setStare] = useState('Se pregătește formularul…')
+  useEffect(() => {
+    let viu = true
+    Promise.all([import('docx-preview'), cerereWord(P)]).then(async ([d, b]) => {
+      if (!viu || !loc.current) return
+      await d.renderAsync(b, loc.current, null, { inWrapper: false, ignoreLastRenderedPageBreak: true, className: 'formular' })
+      const pag = loc.current.querySelector('section'); if (!viu || !pag) return
+      const k = Math.min(1, cadru.current.clientWidth / pag.offsetWidth); loc.current.style.transform = `scale(${k})`; loc.current.style.width = pag.offsetWidth + 'px'; cadru.current.style.height = loc.current.offsetHeight * k + 'px'; setStare('')
+    }).catch(e => { console.error('cerere:', e); if (viu) setStare('Previzualizarea nu s-a putut încărca. Poți descărca fișierul Word.') })
+    return () => { viu = false }
+  }, [P])
+  return <>
+    {lipsa.length > 0 && <div style={{ marginBottom: 12, fontSize: 14, color: T.textMd }}>Mai lipsesc: {lipsa.map((f, i) => <React.Fragment key={f.id}>{i > 0 && ', '}<button onClick={() => mergi(f.sect)} style={{ background: 'none', border: 0, padding: '4px 0', color: T.accent, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>{f.l}</button></React.Fragment>)}</div>}
+    <p style={{ margin: '0 0 12px', fontSize: 13, color: T.textMd }}>CNP-ul, actul de identitate și semnătura se completează de mână. Rubrica de sus o completează autoritatea.</p>
+    <div role="status" style={{ fontSize: 14, color: T.textMd }}>{stare}</div>
+    <div ref={cadru} style={{ width: '100%', overflow: 'hidden', background: '#fff' }}><div ref={loc} style={{ transformOrigin: '0 0', color: '#000' }} /></div></>
 }

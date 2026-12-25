@@ -136,32 +136,7 @@ function arhitectura(P){
  return gata()}
 
 
-/* ── Cererea F_CU_04 (versiunea 1.0, Ordinul MDLPA nr. 975/2026) ── */
-const LIN={s:'______________________________'};
 const bifate=(V,id)=>String(V[id]||'').split('|').filter(Boolean);
-function cerere(P){
- const{V,are,tok,pune,kv,gata,val}=compozitor(P),B=v=>({on:!!v}),chk=(...a)=>pune({t:'chk',items:a.map(([on,s])=>({...B(on),s}))});
- const sec=s=>pune({t:'h1',s,fara:1}),opt=id=>are(id)?[{s:val(id)}]:[{s:'–'}],fir=V.sol_tip==='Firmă';
- pune({t:'pc',r:[{s:'în conformitate cu prevederile Legii nr. 169/2026 privind Codul amenajării teritoriului, urbanismului și construcțiilor, solicit emiterea'}]});
- pune({t:'pc',r:[{s:'CERTIFICATULUI DE URBANISM PENTRU',b:1}]});
- chk([V.c_operatie==='CONSTRUIRE','CONSTRUIRE'],[V.c_operatie==='DESFIINȚARE','DESFIINȚARE']);
- chk(...CAMP.c_incadrare.o.map(o=>[V.c_incadrare===o,o]));
- sec('1. Către');kv([['Autoritatea administrației publice','{c_catre}'],['Număr de înregistrare / data',[{s:'completează autoritatea'}]]]);
- sec('2. Solicitantul');
- if(fir)kv([['Denumirea','{beneficiar}'],['CUI / CIF','{sol_cui}'],['Reprezentant legal','{sol_reprez}'],['CNP reprezentant',[LIN]],['Act de identitate: serie, număr, eliberat de, la data',[LIN]],['Sediul','{sol_dom}'],['Cod poștal',opt('sol_cp')]]);
- else kv([['Nume și prenume','{beneficiar}'],['CNP',[LIN]],['Act de identitate: serie, număr, eliberat de, la data',[LIN]],['Domiciliul','{sol_dom}'],['Cod poștal',opt('sol_cp')]]);
- kv([['Telefon / fax','{sol_tel}'],['E-mail','{sol_email}']]);
- chk(...CAMP.sol_calitate.o.map(o=>[V.sol_calitate===o,o]),[fir,'reprezentant al persoanei juridice'+(fir&&are('sol_cui')?', CUI / CIF '+val('sol_cui'):'')]);
- sec('3. Imobilul');
- chk([/^Teren/.test(V.imob_tip),'teren'],[/onstrucții/.test(V.imob_tip),'construcții']);
- kv([['Județ',opt('judet')],['Municipiu / oraș / comună / sector','{localitate}'],['Sat',opt('sat')],['Strada, număr','{adresa}'],['Cod poștal',opt('cod_postal')],['Număr cadastral','{cadastral}'],['Carte funciară nr.','{cf}'],['Suprafața terenului','{s_teren} m²'],['Suprafața construcției',are('s_ex')?[{s:val('s_ex')+' m²'}]:[{s:'–'}]],['În vederea realizării obiectivului de investiții','{denumire}']]);
- sec('4. Încadrarea lucrărilor');
- const L=bifate(V,'c_lucrari');for(const[g,o]of Object.entries(LUCRARI)){pune({t:'p',r:[{s:g,b:1}]});chk(...o.map(x=>[L.includes(g+': '+x),x]))}
- if(!L.length)pune({t:'p',r:[tok('c_lucrari')]});
- sec('5. Se anexează');const A=bifate(V,'c_anexe');chk(...CAMP.c_anexe.grupe[''].map(o=>[A.includes(o),o]));
- sec('6. Comunicarea răspunsului');chk(...CAMP.c_raspuns.o.map(o=>[V.c_raspuns===o,o]));
- sec('7. Data și semnătura');kv([['Data','{data}'],['Solicitantul',fir?'{beneficiar}, prin {sol_reprez}':'{beneficiar}'],['Semnătura',[LIN]]]);
- return gata()}
 
 /* ── Memoriul pentru certificatul de urbanism ── */
 function pentruCU(P){
@@ -237,7 +212,7 @@ function urbanism(P){
  H2('Dispoziții finale');art('Autorizarea',()=>pune({t:'p',r:[{s:`Autorizarea construcțiilor se face cu respectarea prezentului regulament, a planșelor ${F} și a legislației în vigoare.`}]}));
  pune({t:'semn',r:[tok('p_sef')]});return gata()}
 
-export const compune=(doc,P)=>({cerere,memcu:pentruCU,arh:arhitectura,pud:urbanism}[doc])(P);
+export const compune=(doc,P)=>({memcu:pentruCU,arh:arhitectura,pud:urbanism}[doc])(P);
 function controlArh(P,azi){
  const V=P.v,C=calc(P),R=[],e=t=>R.push({c:'err',t}),w=t=>R.push({c:'warn',t}),o=t=>R.push({c:'ok',t});
  const cmp=(a,b,ok,ko)=>{if(isFinite(a)&&isFinite(b))a<=b+1e-9?o(ok):e(ko)};

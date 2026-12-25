@@ -169,25 +169,32 @@ const ARH=[
 const PF='Persoană fizică',PJ='Firmă';
 export const VECHI='Începută înainte de 25.08.2026 (Legea nr. 350/2001)',NOUL='Nouă (Legea nr. 169/2026)';
 const desf=v=>v.c_operatie==='DESFIINȚARE';
-export const LUCRARI={
- 'A. Lucrări de construcții noi':['clădiri civile','clădiri industriale','clădiri agricole','construcții cu caracter special','în zona de protecție a monumentelor','în zone construite protejate'],
- 'B. Intervenții asupra construcțiilor existente':['alte clădiri','monument istoric','în zona de protecție a unui monument','în zonă construită protejată','valoare arhitecturală deosebită','clădiri / construcții cu caracter special'],
- 'C. Amenajări':['amenajări civile','amenajări și îmbunătățiri funciare','construcții provizorii','cercetarea / prospectarea terenurilor','spații verzi','spații publice','organizare de șantier'],
- 'D. Lucrări inginerești':['infrastructură de transport','infrastructură energetică','rețele de comunicații electronice','gospodărirea apelor','hidrotehnice','miniere','alte lucrări de interes public']};
+// Grupele și ordinea din formularul oficial F_CU_04; textul din dreapta este cel din document, după casetă
+export const F_CU_04={
+ 'A. Lucrări de construcții noi':{'clădiri civile':'clădiri civile','clădiri industriale':'clădiri industriale','clădiri agricole':'clădiri agricole','construcții cu caracter special':'construcții cu caracter special'},
+ 'A. Unde se află construcția nouă':{'în afara zonei de protecție a monumentelor':'în afara zonei de protecție a monumentelor','în zona de protecție a monumentelor':'în zona de protecție a monumentelor','în afara zonelor construite protejate':'în afara zonelor construite protejate','în zone construite protejate':'în zone construite protejate','nu sunt cunoscute astfel de informații':'nu sunt cunoscute solicitantului'},
+ 'B. Intervenții asupra construcțiilor existente':{'B.1. la alte clădiri decât cele de la B.2 și B.3':'B.1.','B.2. monument istoric':'monument istoric stabilite','B.2. în zona de protecție a monumentelor istorice':'aflate în zona de protecție','B.2. în zone construite protejate':'aflate în zone construite protejate','B.2. cu valoare arhitecturală sau istorică deosebită':'cu valoare arhitecturală','B.3. cu caracter special, altele decât cele de la B.2':'altele decât cele stabilite','B.3. cu caracter special, din categoria celor de la B.2':'din categoria celor stabilite'},
+ 'C. Amenajări':{'amenajări civile':'amenajări civile','amenajări și îmbunătățiri funciare':'amenajări și îmbunătățiri funciare','construcții provizorii / cu caracter temporar':'construcții provizorii','cercetarea / prospectarea terenurilor, foraje, excavări':'cercetarea / prospectarea','cercetări pentru zăcăminte naturale':'cercetări pentru zăcăminte','spații verzi, plantate':'spații verzi','spații publice':'spații publice','organizare de șantier':'organizare de șantier'},
+ 'D. Lucrări inginerești':{'infrastructură de transport':'infrastructură de transport','infrastructură energetică':'infrastructură energetică','rețele de comunicații electronice':'rețele de comunicații','gospodărirea apelor':'gospodărirea apelor','hidrotehnice':'hidrotehnice','miniere':'miniere','alte lucrări de interes public':'alte lucrări inginerești necesare'}};
+export const LUCRARI=Object.fromEntries(Object.entries(F_CU_04).map(([g,o])=>[g,Object.keys(o)]));
+const IMP='împuternicit al titularului';
 const ALTE=[
 {id:'sol',t:'Solicitant',f:[
  {id:'sol_tip',l:'Solicitantul este',k:'sel',o:[PF,PJ],v:PF},
  'beneficiar',
  {id:'sol_cui',l:'CUI / CIF',k:'text',r:1,cand:v=>v.sol_tip===PJ},
  {id:'sol_reprez',l:'Reprezentant legal',k:'text',r:1,cand:v=>v.sol_tip===PJ},
- {id:'sol_dom',l:'Domiciliul sau sediul complet',k:'area',r:1},
- {id:'sol_cp',l:'Cod poștal domiciliu / sediu',k:'text'},
  {id:'sol_calitate',l:'Calitatea',k:'sel',o:['titular al dreptului de proprietate','împuternicit al titularului'],v:'titular al dreptului de proprietate'},
+ {id:'sol_imput',l:'Împuternicitul: nume și prenume',k:'text',r:1,cand:v=>v.sol_calitate===IMP},
  {id:'sol_tel',l:'Telefon',k:'text',r:1},
- {id:'sol_email',l:'E-mail',k:'text',r:1}]},
+ {id:'sol_email',l:'E-mail',k:'text',r:1},
+ {g:'Domiciliul celui care semnează cererea'},
+ {id:'d_judet',l:'Județul',k:'text',r:1},{id:'d_loc',l:'Municipiul, orașul sau comuna',k:'text',r:1},{id:'d_sat',l:'Satul sau sectorul',k:'text'},
+ {id:'d_str',l:'Strada',k:'text',r:1},{id:'d_nr',l:'Numărul',k:'text',r:1},{id:'d_sc',l:'Scara',k:'text'},{id:'d_et',l:'Etajul',k:'text'},{id:'d_ap',l:'Apartamentul',k:'text'},
+ {id:'sol_cp',l:'Codul poștal',k:'text'},{id:'d_tara',l:'Țara',k:'text',v:'România'}]},
 {id:'imob',t:'Imobil',f:[
  {id:'imob_tip',l:'Cererea privește',k:'sel',o:['Teren','Construcții','Teren și construcții'],v:'Teren'},
- 'judet','localitate',{id:'sat',l:'Satul',k:'text'},'adresa',{id:'cod_postal',l:'Codul poștal al imobilului',k:'text'},
+ 'judet','localitate',{id:'sat',l:'Satul sau sectorul',k:'text'},'adresa',{id:'cod_postal',l:'Codul poștal al imobilului',k:'text'},
  'cadastral','cf','s_teren',{id:'s_ex',l:'Suprafața construită existentă (mp)',k:'num',h:'Gol dacă terenul este liber'},
  'act','folosinta','sarcini','forma','initial',{k:'vecini'},'acces']},
 {id:'cerere',t:'Cererea',f:[
@@ -292,17 +299,21 @@ const rez=(x,s)=>typeof x==='string'?CAMP[x]:x.ref?{...CAMP[x.id],...x}:x.id?{..
 export const SECTIUNI=[...ARH,...ALTE].map(s=>({...s,f:s.f.map(x=>rez(x,s))}));
 const S=Object.fromEntries(SECTIUNI.map(s=>[s.id,s]));
 export const DOCUMENTE={
- cerere:{t:'Cerere certificat de urbanism',d:'Formularul F_CU_04, completat automat',s:['sol','imob','cerere'],titlu:'CERERE'},
+ cerere:{t:'Cerere certificat de urbanism',d:'Formularul oficial F_CU_04, completat în Word',s:['sol','imob','cerere'],titlu:'CERERE'},
  memcu:{t:'Memoriu pentru certificatul de urbanism',d:'Descrierea investiției, anexă la cerere',s:['proiect','imob','inv'],titlu:'MEMORIU JUSTIFICATIV PENTRU OBȚINEREA CERTIFICATULUI DE URBANISM'},
  arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARH.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
  pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, cu regulament local',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
 export const activ=(f,P)=>(!f.ty||f.ty.includes(P.tip))&&(!f.ex||P.v.lucrare!==NOU)&&(!f.cand||f.cand(P.v));
-export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>S[id]).filter(s=>!s.ex||P.v.lucrare!==NOU);
+// Datele imobilului care apar în memoriu, dar nu și în formularul cererii
+const DOAR_MEMORIU=['act','folosinta','sarcini','forma','initial','acces'];
+export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>doc==='cerere'&&id==='imob'?{...S[id],f:S[id].f.filter(f=>f.k!=='vecini'&&!DOAR_MEMORIU.includes(f.id))}:S[id]).filter(s=>!s.ex||P.v.lucrare!==NOU);
 const gol=x=>!String(x??'').trim();
 export const lipsa=(P,doc,sid)=>{const vaz=new Set();return sectiuni(doc,P).filter(s=>!sid||s.id===sid).flatMap(s=>s.f.filter(f=>f.id&&f.r&&!vaz.has(f.id)&&activ(f,P)&&gol(P.v[f.id])&&vaz.add(f.id)).map(f=>({...f,sect:s.id})))};
 const VEC=['Nord','Sud','Est','Vest'],arr=v=>!v?[]:Array.isArray(v)?v:Object.values(v);
 export function fisa(project){
  const d=project.documente||{},v={...(d.v||{})};
+ if(v.sol_dom&&!v.d_str)v.d_str=v.sol_dom;delete v.sol_dom;
+ if(v.c_lucrari)v.c_lucrari=String(v.c_lucrari).split('|').filter(x=>Object.entries(LUCRARI).some(([g,o])=>o.some(y=>g+': '+y===x))).join('|');
  for(const f of Object.values(CAMP))if(f.v&&v[f.id]===undefined)v[f.id]=f.v;
  const pre={denumire:project.name,beneficiar:project.client,localitate:project.location};
  for(const k in pre)if(v[k]===undefined&&pre[k])v[k]=pre[k];
