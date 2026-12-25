@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { situatie, suma, lei, control, STARE, pct } from '../lib/bani.js'
+import CosturiBirou from './CosturiBirou.jsx'
 import ControlCost, { culoareStare } from './ControlCost.jsx'
 
 export const STARI = { emisa: 'Emisă', incasata: 'Încasată', restanta: 'Restantă' }
@@ -62,14 +63,16 @@ export default function Contract({ project, onSave, T }) {
 }
 
 export function Financiar({ projects, T, onSelect }) {
+  const [birou, setBirou] = useState(false)
   const r = projects.map(p => ({ p, n: Object.keys(p.facturi || {}).length, ...situatie(Object.values(p.facturi || {})), k: control(p.contract, p.cheltuieli, p.facturi) }))
   const s = f => r.reduce((a, x) => a + f(x), 0), cu = r.filter(x => x.k.marja !== null && x.k.areDate)
   const total = s(x => x.total), incasat = s(x => x.incasat), val = cu.reduce((a, x) => a + x.k.valoare, 0), prof = cu.reduce((a, x) => a + x.k.profit, 0)
   const ord = { pierdere: 0, sub: 1, bine: 2, fara: 3 }
+  if (birou) return <CosturiBirou projects={projects} T={T} onBack={() => setBirou(false)} />
   const casete = [['Facturat', lei(total)], ['Încasat', lei(incasat), incasat && T.green], ['De încasat', lei(total - incasat), total - incasat && T.amber], ['Din care restant', lei(s(x => x.restant)), s(x => x.restant) && T.red], ['Cheltuieli', lei(s(x => x.k.cheltuit))], ['Profit estimat', cu.length ? `${lei(prof)} (${pct(prof / val * 100)})` : 'fără date', cu.length && (prof < 0 ? T.red : T.green)]]
   return (
     <div style={{ color: T.text }}>
-      <h2 style={{ fontSize: 17, margin: '0 0 12px' }}>Situație financiară</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}><h2 style={{ fontSize: 17, margin: 0, flex: '1 1 150px' }}>Situație financiară</h2><button onClick={() => setBirou(true)} style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: `1px solid ${T.accent}`, background: T.accentBg, color: T.accent, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Costurile biroului</button></div>
       <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, margin: '0 0 8px' }}>
         {casete.map(([l, v, c]) => <div key={l} style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 12, minWidth: 0 }}><dt style={{ fontSize: 13, color: T.textMd }}>{l}</dt><dd style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 700, color: c || T.text }}>{v}</dd></div>)}
       </dl>

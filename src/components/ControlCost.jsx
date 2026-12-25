@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useBirou, calculBirou, r2 } from '../lib/birou.js'
 import { suma, lei, control, CATEGORII, STARE, TINTA, pct } from '../lib/bani.js'
 
 const azi = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -7,6 +8,7 @@ export const culoareStare = (T, s) => ({ bine: T.green, sub: T.amber, pierdere: 
 
 export default function ControlCost({ c, upd, cheltuieli, facturi, scrie, T, laContract }) {
   const [f, setF] = useState(null), [err, setErr] = useState(''), [buget, setBuget] = useState(false), [filtru, setFiltru] = useState('')
+  const { setat, birou } = useBirou(), tarif = calculBirou(birou).tarif, formate = birou.print.filter(x => x.n && suma(x.pret))
   const r = control(c, cheltuieli, facturi), cul = culoareStare(T, r.stare)
   const card = { background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 16, marginBottom: 14, minWidth: 0 }
   const inp = { width: '100%', boxSizing: 'border-box', background: T.bg, border: `1px solid ${T.border}`, borderRadius: 8, padding: '9px 11px', color: T.text, fontSize: 16, fontFamily: 'inherit', minHeight: 44, marginTop: 4 }
@@ -15,16 +17,25 @@ export default function ControlCost({ c, upd, cheltuieli, facturi, scrie, T, laC
   const rand = (l, v, x = {}) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderTop: x.sus ? 0 : `1px solid ${T.border}`, fontSize: 15, fontWeight: x.b ? 700 : 400 }}><span style={{ color: x.b ? T.text : T.textMd }}>{l}</span><span style={{ color: x.c || T.text, whiteSpace: 'nowrap' }}>{v}</span></div>
 
   const salveaza = async () => {
-    if (!suma(f.suma) || suma(f.suma) < 0) return setErr('Completează suma')
-    const { id, ...d } = f, x = { ...d, id: id || Math.random().toString(36).slice(2) }
+    let g = f; const ro = n => String(r2(n)).replace('.', ',')
+    if (f.tip === 'ore') { if (suma(f.ore) <= 0) return setErr('Completează orele'); const t = f.tarif ?? tarif; if (!t) return setErr('Setează întâi costurile biroului, în Financiar'); g = { ...f, tarif: t, cat: 'timp', suma: ro(suma(f.ore) * t) } }
+    else if (f.tip === 'print') { const x = formate.find(y => y.n === f.format), pr = f.pretPrint ?? suma(x?.pret); if (!f.format || !pr) return setErr('Alege formatul'); if (suma(f.buc) <= 0) return setErr('Completează numărul de pagini'); g = { ...f, pretPrint: pr, cat: 'print', suma: ro(suma(f.buc) * pr) } }
+    else if (!suma(f.suma) || suma(f.suma) < 0) return setErr('Completează suma')
+    const { id, ...d } = g, x = JSON.parse(JSON.stringify({ ...d, id: id || Math.random().toString(36).slice(2) }))
     if (await scrie({ cheltuieli: id ? cheltuieli.map(y => y.id === id ? x : y) : [...cheltuieli, x] })) { setF(null); setErr('') } else setErr('Cheltuiala nu s-a salvat. Încearcă din nou')
   }
   const formular = f && <div style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 8, padding: 12, margin: '12px 0' }}>
-    <label style={lab}>Sumă (RON)<input autoFocus inputMode="decimal" value={f.suma} onChange={e => { setF({ ...f, suma: e.target.value }); setErr('') }} style={inp} /></label>
-    <label style={lab}>Categorie<select value={f.cat} onChange={e => setF({ ...f, cat: e.target.value })} style={inp}>{Object.entries(CATEGORII).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-    <label style={lab}>Pentru ce / cui<input value={f.desc} onChange={e => setF({ ...f, desc: e.target.value })} style={inp} /></label>
+    {!f.id && <div role="group" aria-label="Tip" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 6, marginBottom: 12 }}>{[['', 'Plată'], ['ore', 'Ore'], ['print', 'Print']].map(([k, l]) => <button key={k} aria-pressed={(f.tip || '') === k} onClick={() => { setErr(''); setF({ ...f, tip: k, tarif: undefined, pretPrint: undefined }) }} style={{ ...btn(), padding: '6px 4px', ...((f.tip || '') === k ? { border: `1px solid ${T.accent}`, color: T.accent, background: T.accentBg } : {}) }}>{l}</button>)}</div>}
+    {f.tip === 'ore' && <><label style={lab}>Ore lucrate<input autoFocus inputMode="decimal" value={f.ore || ''} onChange={e => { setF({ ...f, ore: e.target.value }); setErr('') }} style={inp} /></label>
+      <p style={{ ...mic, margin: '0 0 12px' }}>{(f.tarif ?? tarif) ? <>{lei(f.tarif ?? tarif)} pe oră, cu salariu, chirie și energie. Cost: <b style={{ color: T.text }}>{lei(r2(suma(f.ore) * (f.tarif ?? tarif)))}</b></> : 'Setează întâi costurile biroului: Financiar, apoi „Costurile biroului”.'}</p></>}
+    {f.tip === 'print' && (formate.length || f.pretPrint ? <><label style={lab}>Format<select value={f.format || ''} onChange={e => { setF({ ...f, format: e.target.value, pretPrint: undefined }); setErr('') }} style={inp}><option value="">Alege</option>{[...new Set([...formate.map(x => x.n), ...(f.format ? [f.format] : [])])].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+      <label style={lab}>Număr de pagini<input inputMode="numeric" value={f.buc || ''} onChange={e => { setF({ ...f, buc: e.target.value }); setErr('') }} style={inp} /></label>
+      <p style={{ ...mic, margin: '0 0 12px' }}>Cost: <b style={{ color: T.text }}>{lei(r2(suma(f.buc) * (f.pretPrint ?? suma(formate.find(x => x.n === f.format)?.pret))))}</b></p></> : <p style={{ ...mic, margin: '0 0 12px' }}>Completează întâi costul pe pagină: Financiar, apoi „Costurile biroului”.</p>)}
+    {!f.tip && <>    <label style={lab}>Sumă (RON)<input autoFocus inputMode="decimal" value={f.suma} onChange={e => { setF({ ...f, suma: e.target.value }); setErr('') }} style={inp} /></label>
+    <label style={lab}>Categorie<select value={f.cat} onChange={e => setF({ ...f, cat: e.target.value })} style={inp}>{Object.entries(CATEGORII).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></>}
+    <label style={lab}>{f.tip ? 'Pentru ce (opțional)' : 'Pentru ce / cui'}<input value={f.desc} onChange={e => setF({ ...f, desc: e.target.value })} style={inp} /></label>
     <label style={lab}>Data<input type="date" value={f.data} onChange={e => setF({ ...f, data: e.target.value })} style={inp} /></label>
-    <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 15 }}><input type="checkbox" checked={f.platit !== false} onChange={e => setF({ ...f, platit: e.target.checked })} style={{ width: 20, height: 20 }} />Plătită deja</label>
+    {!f.tip && <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 15 }}><input type="checkbox" checked={f.platit !== false} onChange={e => setF({ ...f, platit: e.target.checked })} style={{ width: 20, height: 20 }} />Plătită deja</label>}
     <div role="alert" style={{ color: T.red, fontSize: 13, marginBottom: err ? 10 : 0 }}>{err}</div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={salveaza} style={btn(true)}>Salvează cheltuiala</button><button onClick={() => { setF(null); setErr('') }} style={btn()}>Anulează</button>
       {f.id && <button onClick={async () => { if (window.confirm('Ștergi cheltuiala?') && await scrie({ cheltuieli: cheltuieli.filter(y => y.id !== f.id) })) setF(null) }} style={{ ...btn(), color: T.red }}>Șterge</button>}</div></div>
@@ -48,6 +59,7 @@ export default function ControlCost({ c, upd, cheltuieli, facturi, scrie, T, laC
         </section>
         <section style={card}><h3 style={{ ...h3, marginBottom: 8 }}>Bani în cont</h3>
           {rand('Încasat de la client', lei(r.incasat), { sus: 1 })}{rand('Plătit', lei(r.platit))}{r.dePlatit > 0 && rand('Rămas de plătit', lei(r.dePlatit), { c: T.amber })}{rand('Diferență', lei(r.numerar), { b: 1, c: r.numerar < 0 ? T.red : T.green })}
+          {r.internTotal > 0 && <p style={{ ...mic, margin: '8px 0 0' }}>Orele și printurile ({lei(r.internTotal)}) intră în profit, dar nu aici, pentru că le plătește biroul.</p>}
           {r.numerar < 0 && <p style={{ ...mic, margin: '8px 0 0' }}>Ai plătit mai mult decât ai încasat până acum.</p>}</section>
       </div>
       <div style={{ minWidth: 0 }}>
@@ -64,10 +76,11 @@ export default function ControlCost({ c, upd, cheltuieli, facturi, scrie, T, laC
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><h3 style={h3}>Cheltuieli</h3>{!f && <button onClick={() => setF({ suma: '', cat: 'colab', desc: '', data: azi(), platit: true })} style={btn(true)}>Adaugă cheltuială</button>}</div>
           {f && !f.id && formular}
           {cheltuieli.length > 5 && <label style={{ ...lab, marginTop: 12 }}>Arată<select value={filtru} onChange={e => setFiltru(e.target.value)} style={inp}><option value="">Toate categoriile</option>{Object.entries(CATEGORII).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+          {!setat && !f && <p style={{ ...mic, margin: '10px 0 0' }}>Ca să calculezi și orele tale, chiria și energia, completează în Financiar „Costurile biroului”.</p>}
           {!cheltuieli.length && !f && <p style={{ fontSize: 14, color: T.textMd }}>Nicio cheltuială adăugată.</p>}
           {v.map(x => f?.id === x.id ? <div key={x.id}>{formular}</div> : <button key={x.id} onClick={() => { setF({ desc: '', data: '', ...x, suma: String(x.suma) }); setErr('') }} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 0, borderTop: `1px solid ${T.border}`, padding: '11px 0', marginTop: 8, color: T.text, fontFamily: 'inherit', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 15, fontWeight: 600 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{x.desc || CATEGORII[x.cat] || 'Cheltuială'}</span><span style={{ whiteSpace: 'nowrap' }}>{lei(suma(x.suma))}</span></span>
-            <span style={{ ...mic, display: 'block', marginTop: 2 }}>{[zi(x.data), CATEGORII[x.cat]].filter(Boolean).join(', ')}{x.platit === false && <b style={{ color: T.amber }}>, de plătit</b>}</span></button>)}
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 15, fontWeight: 600 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{x.desc || (x.tip === 'ore' ? 'Ore lucrate' : x.tip === 'print' ? 'Printuri' : CATEGORII[x.cat]) || 'Cheltuială'}</span><span style={{ whiteSpace: 'nowrap' }}>{lei(suma(x.suma))}</span></span>
+            <span style={{ ...mic, display: 'block', marginTop: 2 }}>{[zi(x.data), x.tip === 'ore' ? `${x.ore} ore × ${lei(x.tarif)}` : x.tip === 'print' ? `${x.buc} × ${x.format}` : CATEGORII[x.cat]].filter(Boolean).join(', ')}{x.platit === false && <b style={{ color: T.amber }}>, de plătit</b>}</span></button>)}
         </section>
         <p style={{ ...mic, margin: '0 0 14px' }}>Scrie contractul și cheltuielile la fel: ambele fără TVA sau ambele cu TVA. Impozitele biroului nu sunt incluse.</p>
       </div>
