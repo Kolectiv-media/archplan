@@ -1,6 +1,7 @@
 // Câmpurile documentelor. Un câmp se scrie o dată și apare în toate documentele care îl folosesc.
 // k: tip control; r: obligatoriu; ty: doar pentru aceste tipuri; ex: doar la intervenții pe construcții existente;
 // cand: condiție; sug: text propus. În secțiuni, un text simplu trimite la un câmp definit în altă parte.
+import {AUTO,LUCRARI_AC,ANEXE_AC,UTIL_AC,areEx,interv} from './autorizare-auto.js';
 export const TIPURI={locuinta:'Locuință',hala:'Hală',birouri:'Birouri',comercial:'Spațiu comercial / alt tip'};
 export const NOU='Construire nouă';
 const ARH=[
@@ -168,7 +169,7 @@ const ARH=[
 
 const PF='Persoană fizică',PJ='Firmă';
 export const VECHI='Începută înainte de 25.08.2026 (Legea nr. 350/2001)',NOUL='Nouă (Legea nr. 169/2026)';
-const desf=v=>v.c_operatie==='DESFIINȚARE';
+const desf=v=>v.c_operatie==='DESFIINȚARE',propune=v=>!desf(v);
 // Grupele și ordinea din formularul oficial F_CU_04; textul din dreapta este cel din document, după casetă
 export const F_CU_04={
  'A. Lucrări de construcții noi':{'clădiri civile':'clădiri civile','clădiri industriale':'clădiri industriale','clădiri agricole':'clădiri agricole','construcții cu caracter special':'construcții cu caracter special'},
@@ -207,6 +208,61 @@ const ALTE=[
  {id:'c_anexe',l:'Se anexează',k:'multi',grupe:{'':['extras de carte funciară actualizat','plan de situație propus','plan de încadrare în zonă în sistem Stereo 70','descrierea succintă a investiției','împuternicirea, dacă este cazul']},r:1},
  {id:'c_raspuns',l:'Comunicarea răspunsului',k:'sel',o:['în format digital, la adresa de e-mail indicată','în format scris, prin poștă','ridicare de la sediul autorității'],v:'în format digital, la adresa de e-mail indicată'},
  'data']},
+{id:'ac_cer',t:'Cererea de autorizație',f:[
+ 'c_catre',{id:'c_operatie',ref:1,l:'Autorizația se cere pentru'},'c_incadrare','denumire',
+ {id:'ac_oe',l:'Cer și autorizația de amenajare a organizării execuției',k:'chk'},
+ {id:'ac_titular',l:'Solicitantul este titular al',k:'sel',o:['dreptului de proprietate asupra imobilului','unui alt drept real corespunzător proprietății publice','dreptului de creanță','unui alt drept potrivit art. 248'],v:'dreptului de proprietate asupra imobilului'},
+ {id:'ac_pr',l:'Proiect pentru',k:'sel',o:['autorizarea construirii','autorizarea desființării','intervenții asupra clădirilor existente','autorizarea amenajării'],auto:AUTO.proiect},
+ {id:'ac_val_l',l:'Valoarea lucrărilor supuse autorizării (lei)',k:'num',r:1,h:'Din devizul general'},
+ {id:'ac_val_o',l:'Valoarea obiectivului (lei)',k:'num',r:1},
+ {id:'ac_durata',l:'Durata estimată de execuție (luni)',k:'num',r:1},
+ {id:'ac_anexe',l:'Anexez la cerere',k:'multi',grupe:{'':Object.entries(ANEXE_AC).map(([k,t])=>k+') '+t)},r:1,auto:AUTO.anexe,h:'Lasă bifat numai ce depui la dosar'},
+ {id:'ac_avize',l:'Avizele și acordurile anexate (câte unul pe rând)',k:'area',auto:AUTO.avize,h:'Pornește de la cele cerute prin CU. Șterge ce nu ai obținut'},
+ {id:'ac_data',l:'Data cererii',k:'date',r:1},
+ {k:'imobile'}]},
+{id:'ac_ech',t:'Echipa și verificatorii',f:[
+ 'nr','data','proiectant',{id:'ac_sediu',l:'Sediul proiectantului general',k:'text',r:1},'arhitect',
+ {id:'ac_tna',l:'Nr. TNA al arhitectului',k:'text',r:1},
+ {id:'ac_ing',l:'Ingineri, pe specialități (câte unul pe rând)',k:'area',r:1,h:'De exemplu: rezistență – nume și prenume'},
+ {id:'ac_cc',l:'Clasa de consecințe',k:'sel',r:1,o:['','CC 1 / NVP 1','CC 2 / NVP 2','CC 3 / NVP 3','CC 4 / NVP 4']},
+ ...[['rez','Rezistență mecanică și stabilitate'],['foc','Securitate la incendiu'],['ig','Igienă, sănătate și mediu'],['sig','Siguranță și accesibilitate'],['zg','Protecție împotriva zgomotului'],['en','Economie de energie și izolare termică']].flatMap(([k,t])=>[{g:t},{id:'ac_v_'+k,l:'Verificator: nume, nr. atestat',k:'text'},{id:'ac_r_'+k,l:'Referat: nr. și dată',k:'text'}])]},
+{id:'ac_mem',t:'Date din memoriu',f:[
+ 'lucrare','cu_nr','cu_data','cu_emitent','functiune','regim','h_cor','h_tot','ac',{k:'niveluri'},{k:'vecini'},'cta','l_unitati','parcare','s_verde','gunoi']},
+{id:'ac_anx',t:'Anexa tehnică: lucrări și teren',f:[
+ {id:'ac_lucrari',l:'Categoriile de lucrări',k:'multi',grupe:LUCRARI_AC,r:1,auto:AUTO.lucrari},
+ {id:'ac_strada',l:'Acces carosabil din strada',k:'text',r:1,auto:AUTO.strada},
+ {id:'ac_acces',l:'Accesul este',k:'sel',r:1,o:['','direct','prin drum privat']},
+ {id:'ac_ampl',cand:propune,l:'Tip amplasare',k:'sel',r:1,o:['','izolat','cuplat','înșiruit']},
+ {id:'ac_morf',l:'Tipologie / morfologie urbană',k:'text'},{id:'ac_front',l:'Front construit',k:'text'},{id:'ac_curte',l:'Curte interioară',k:'text'},
+ {id:'ac_ex_d',l:'Clădiri existente: suprafața desfășurată (mp)',k:'num',r:1,cand:areEx},
+ {id:'ac_ex_u',l:'Clădiri existente: suprafața utilă (mp)',k:'num',r:1,cand:areEx},
+ {id:'ac_ds_c',l:'Din care se desființează: construită (mp)',k:'num',cand:areEx,h:'Gol dacă nu se desființează nimic'},
+ {id:'ac_ds_d',l:'Din care se desființează: desfășurată (mp)',k:'num',cand:areEx},
+ {id:'ac_ds_u',l:'Din care se desființează: utilă (mp)',k:'num',cand:areEx}]},
+{id:'ac_fisa',t:'Anexa tehnică: fișa clădirii',f:[
+ {id:'ac_den',l:'Denumirea clădirii',k:'text',r:1,auto:AUTO.denumire},{id:'ac_desc',l:'Descriere',k:'area',r:1,auto:AUTO.descriere},
+ {id:'ac_obiect',l:'Tipul obiectului',k:'sel',o:['clădire','corp de clădire','unități locative'],v:'clădire'},
+ {id:'ac_sec',l:'Funcțiuni secundare',k:'text'},
+ {id:'ac_rj',l:'Regim juridic',k:'text',r:1,h:'De exemplu: proprietate privată'},{id:'ac_zf',l:'Zonă fiscală',k:'text',r:1},
+ {id:'ac_viata',cand:propune,l:'Durata de viață estimată (ani)',k:'num',r:1},{id:'ac_vol',l:'Volum construit propus (mc)',k:'num',r:1,cand:v=>!desf(v)},
+ {id:'ac_ctn',l:'Cota terenului natural (m)',k:'text'},
+ {id:'ac_sis',cand:propune,l:'Sistem structural',k:'text',r:1,auto:AUTO.sistem},{id:'ac_mat',cand:propune,l:'Material structural',k:'text',r:1,auto:AUTO.material},
+ {id:'ac_acop',cand:propune,l:'Acoperiș: șarpantă sau terasă',k:'text',r:1,auto:AUTO.acoperis},{id:'ac_inv',cand:propune,l:'Învelitoare: material, culoare',k:'text',r:1,auto:AUTO.invelitoare},
+ {id:'ac_fin',cand:propune,l:'Finisaj și tâmplărie exterioară',k:'area',r:1,auto:AUTO.finisaj},{id:'ac_inc',cand:propune,l:'Sistem de încălzire',k:'text',r:1,auto:AUTO.incalzire},
+ {id:'ac_stab',cand:propune,l:'Nivel de stabilitate la incendiu',k:'text',r:1,auto:AUTO.stabilitate},{id:'ac_utiliz',cand:propune,l:'Număr maxim de utilizatori',k:'num',r:1,auto:AUTO.utilizatori},
+ {g:'Dacă este deja înregistrată'},
+ {id:'ac_nis',l:'NIS, din Registrul Național al Clădirilor',k:'text'},{id:'ac_cadc',l:'Nr. cadastral al clădirii (123456-C1)',k:'text'},{id:'ac_ie',l:'Identificator e-Terra (IE)',k:'text'},
+ ...[['ac_an','Anul construirii'],['ac_renov','Anul ultimei renovări'],['ac_rs','Clasa de risc seismic existentă'],['ac_rsp','Clasa de risc seismic după lucrări'],['ace_fn','Existent: funcțiunea'],['ace_regim','Existent: regim de înălțime'],['ace_hc','Existent: înălțime la cornișă (m)'],['ace_hm','Existent: înălțime maximă (m)'],['ace_vol','Existent: volum (mc)'],['ace_sis','Existent: sistem structural'],['ace_mat','Existent: material structural'],['ace_acop','Existent: acoperiș'],['ace_inv','Existent: învelitoare'],['ace_fin','Existent: finisaj și tâmplărie'],['ace_inc','Existent: încălzire'],['ace_stab','Existent: nivel de stabilitate la incendiu'],['ace_util','Existent: număr maxim de utilizatori']].map(([id,l])=>({id,l,k:'text',cand:interv,r:id==='ace_fn'||id==='ace_regim'?1:0}))]},
+{id:'ac_cap',t:'Anexa tehnică: capacități și exterior',f:[
+ {id:'ac_loc',cand:propune,l:'Felul locuințelor',k:'multi',ty:['locuinta'],r:1,grupe:{'':['principale','sezoniere','pentru închiriere','sociale','de serviciu','de necesitate','de intervenție','de protocol']}},
+ ...[1,2,3,4,5].map(k=>({id:'ac_c'+k,cand:propune,l:k===1?'Apartamente cu 1 cameră':`Apartamente cu ${k===5?'5 sau mai multe':k} camere`,k:'num',ty:['locuinta'],auto:AUTO.camere(k)})),
+ ...[['adm','Administrative și financiare: personal',['birouri','comercial']],['srv','Servicii: personal',['birouri','comercial']],['com','Comerț: personal',['comercial']],['ali','Alimentație publică: locuri / personal',['comercial']],['hot','Hoteliere: camere / locuri',['comercial']],['san','Sănătate: paturi',['comercial']],['inv','Învățământ: săli / locuri / grupe',['comercial']],['cul','Cultură: locuri',['comercial']],['clt','Culte: locuri',['comercial']],['spo','Sport sau recreere: locuri',['comercial']],['agr','Agricole: capete / capacitate',['hala']],['pro','Producție: personal',['hala']],['dep','Depozitare: personal / capacitate',['hala']]].map(([k,l,ty])=>({id:'ac_k_'+k,cand:propune,l,k:'text',ty})),
+ {id:'ac_alte',cand:propune,l:'Alte caracteristici ale capacităților',k:'text'},
+ {id:'ac_utilit',cand:propune,l:'Utilități',k:'multi',grupe:{'':UTIL_AC},r:1,auto:AUTO.utilitati},{id:'ac_alteut',cand:propune,l:'Alte utilități',k:'text'},
+ {id:'ac_garaje',cand:propune,l:'Garaje: locuri',k:'num'},{id:'ac_bici',cand:propune,l:'Parcaje pentru biciclete: locuri',k:'num'},
+ {id:'ac_caros',cand:propune,l:'Alei carosabile, cu parcaje la sol (mp)',k:'num',r:1},{id:'ac_piet',cand:propune,l:'Alei pietonale (mp)',k:'num',r:1},{id:'ac_platf',cand:propune,l:'Alte platforme (mp)',k:'num'},
+ {id:'ac_arbori',cand:propune,l:'Arbori tăiați / menținuți / plantați',k:'text',r:1,h:'De exemplu: 0 / 2 / 5'},
+ {id:'ac_foc',l:'Măsuri de securitate la incendiu și protecție civilă',k:'area',r:1,auto:AUTO.foc},{id:'ac_mediu',l:'Măsuri de protecție a mediului',k:'area',r:1,auto:AUTO.mediu},{id:'ac_masuri',l:'Alte măsuri specifice',k:'area',auto:AUTO.masuri}]},
 {id:'inv',t:'Investiția',f:[
  'denumire','lucrari','functiune',
  {id:'ex_scurt',l:'Construcțiile existente: funcțiune, arie, sistem constructiv, stare',k:'area',r:1,cand:v=>desf(v)||(v.s_ex&&v.s_ex!=='0')},
@@ -303,14 +359,20 @@ export const DOCUMENTE={
  cerere:{t:'Cerere certificat de urbanism',d:'Formularul oficial F_CU_04, completat în Word',s:['sol','imob','cerere'],titlu:'CERERE'},
  memcu:{t:'Memoriu pentru certificatul de urbanism',d:'Descrierea investiției, anexă la cerere',s:['proiect','imob','inv'],titlu:'MEMORIU JUSTIFICATIV PENTRU OBȚINEREA CERTIFICATULUI DE URBANISM'},
  arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARH.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
+ ac:{t:'Cerere autorizație de construire și anexă',d:'Formularul oficial F_A_01, completat din memoriul de arhitectură',s:['ac_mem','ac_cer','ac_ech','ac_anx','ac_fisa','ac_cap','sol','imob'],titlu:'CERERE'},
  pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, cu regulament local',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
 export const activ=(f,P)=>(!f.ty||f.ty.includes(P.tip))&&(!f.ex||P.v.lucrare!==NOU)&&(!f.cand||f.cand(P.v));
 // Datele imobilului care apar în memoriu, dar nu și în formularul cererii
+export const OFICIALE=['cerere','ac'];
+const DOAR_PROPUS=['lucrare','functiune','regim','h_cor','h_tot','ac','cta','l_unitati','parcare','s_verde','niveluri','vecini'];
 const DOAR_MEMORIU=['act','folosinta','sarcini','forma','initial','acces'];
-export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>doc==='cerere'&&id==='imob'?{...S[id],f:S[id].f.filter(f=>f.k!=='vecini'&&!DOAR_MEMORIU.includes(f.id))}:S[id]).filter(s=>!s.ex||P.v.lucrare!==NOU);
+export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>OFICIALE.includes(doc)&&id==='imob'?{...S[id],f:S[id].f.filter(f=>f.k!=='vecini'&&(!DOAR_MEMORIU.includes(f.id)||doc==='ac'&&f.id==='sarcini'))}:doc==='ac'&&id==='ac_mem'&&desf(P.v)?{...S[id],f:S[id].f.filter(f=>!DOAR_PROPUS.includes(f.id||f.k))}:S[id]).filter(s=>!s.ex||P.v.lucrare!==NOU);
 const gol=x=>!String(x??'').trim();
-export const lipsa=(P,doc,sid)=>{const vaz=new Set();return sectiuni(doc,P).filter(s=>!sid||s.id===sid).flatMap(s=>s.f.filter(f=>f.id&&f.r&&!vaz.has(f.id)&&activ(f,P)&&gol(P.v[f.id])&&vaz.add(f.id)).map(f=>({...f,sect:s.id})))};
+// Valoarea scrisă sau, dacă nu e scrisă, cea dedusă din memoriu
+export const val=(f,P)=>P.v[f.id]??(f.auto?f.auto(P):'');
+export const lipsa=(P,doc,sid)=>{const vaz=new Set();return sectiuni(doc,P).filter(s=>!sid||s.id===sid).flatMap(s=>s.f.filter(f=>f.id&&f.r&&!vaz.has(f.id)&&activ(f,P)&&gol(val(f,P))&&vaz.add(f.id)).map(f=>({...f,sect:s.id})))};
 const VEC=['Nord','Sud','Est','Vest'],arr=v=>!v?[]:Array.isArray(v)?v:Object.values(v);
+export const IMOBIL={tip:'Teren',cad:'',cf:'',judet:'',loc:'',sat:'',str:'',nr:'',sc:'',et:'',ap:'',cp:''};
 export function fisa(project){
  const d=project.documente||{},v={...(d.v||{})};
  if(v.sol_dom&&!v.d_str)v.d_str=v.sol_dom;delete v.sol_dom;
@@ -322,4 +384,5 @@ export function fisa(project){
   vecini:VEC.map((n,i)=>({c:'',l:'',d:'',r:n==='Sud'?'stradă':n==='Nord'?'spate':'lateral',...(arr(d.vecini)[i]||{}),n})),
   niv:arr(d.niv).length?arr(d.niv).map(n=>({n:n.n||'',a:n.a||'',cut:!!n.cut,inc:arr(n.inc).map(x=>({n:'',a:'',p:'',...x}))})):[{n:'Parter',a:'',cut:true,inc:[{n:'',a:'',p:''}]}],
   bil:arr(d.bil).length?arr(d.bil).map(b=>({n:'',ex:'',pr:'',...b})):['Construcții','Circulații carosabile și parcaje','Circulații pietonale','Spații verzi','Teren cedat domeniului public'].map(n=>({n,ex:'',pr:''})),
+  imob:arr(d.imob).map(m=>({...IMOBIL,...m})),
   src:{},ok:{},nec:[],mod:d.mod||0}}

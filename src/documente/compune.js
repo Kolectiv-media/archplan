@@ -1,5 +1,6 @@
 // Compune documentele ca listă de blocuri; aceleași blocuri merg pe ecran și în Word.
 import { cnpGresit } from './act.js'
+import { areEx, interv, desf } from './autorizare-auto.js'
 import {CAMP,SECTIUNI,NOU,VECHI,LUCRARI,activ,lipsa} from './campuri.js'
 export const num=x=>{if(typeof x==='number')return x;let s=String(x??'').trim().replace(/\s/g,'').replace(/[^\d.,-]/g,'');if(!s)return NaN;
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return parseFloat(s)};
@@ -16,6 +17,12 @@ const dz=d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join(
 
 
 export {calc};
+// Bilanțul suprafețelor pentru anexa la autorizație. La clădire nouă nivelurile sunt doar ce se propune; la intervenții sunt situația finală
+export function suprafete(P){
+ const v=P.v,C=calc(P),z=x=>num(x)||0,e=areEx(v),ex={c:e?num(v.s_ex):0,d:e?num(v.ac_ex_d):0,u:e?num(v.ac_ex_u):0},ds={c:z(v.ac_ds_c),d:z(v.ac_ds_d),u:z(v.ac_ds_u)},K=['c','d','u'];
+ const f=g=>Object.fromEntries(K.map(k=>[k,g(k)])),mt=f(k=>Math.max(0,ex[k]-ds[k])),n={c:C.ac,d:C.acd||NaN,u:C.au||NaN};
+ const pr=desf(v)?f(()=>0):interv(v)?f(k=>Math.max(0,n[k]-mt[k])):n,tot=desf(v)?mt:interv(v)?n:f(k=>mt[k]+n[k]),afara=C.acd-C.acut;
+ return{ex,ds,mt,pr,tot,clad:n,potEx:ex.c/C.st*100,cutEx:ex.d/C.st,pot:tot.c/C.st*100,cut:(tot.d-(desf(v)?0:afara))/C.st}}
 // Unelte de compunere, comune tuturor memoriilor
 function compozitor(P){
  const V=P.v,C=calc(P),B=[];let n1=0,n2=0,ph=[];
@@ -235,7 +242,20 @@ function controlArh(P,azi){
 export function verificari(doc,P,azi=new Date()){
  const V=P.v,R=[],e=t=>R.push({c:'err',t}),w=t=>R.push({c:'warn',t}),o=t=>R.push({c:'ok',t}),st=num(V.s_teren),n=id=>num(V[id]);
  if(doc==='arh')R.push(...controlArh(P,azi));
- if(doc==='cerere'){const cg=cnpGresit(P.act?.cnp);if(cg)e(cg);else if(!P.act?.cnp||!P.act?.nr)w('CNP-ul sau numărul actului de identitate nu e completat. Îl scrii la „Solicitant” sau de mână, pe document');if(V.imob_tip==='Construcții'&&!n('s_ex'))w('Ai ales „Construcții”, dar lipsește suprafața construită existentă');if(V.sol_calitate==='împuternicit al titularului'&&!String(V.c_anexe).includes('împuternicirea'))e('Solicitantul este împuternicit, dar împuternicirea nu e bifată la anexe')}
+ if(doc==='cerere'||doc==='ac'){const cg=cnpGresit(P.act?.cnp);if(cg)e(cg);else if(!P.act?.cnp||!P.act?.nr)w('CNP-ul sau numărul actului de identitate nu e completat. Îl scrii la „Solicitant” sau de mână, pe document');if(V.imob_tip==='Construcții'&&!n('s_ex'))w('Ai ales „Construcții”, dar lipsește suprafața construită existentă');if(doc==='cerere'&&V.sol_calitate==='împuternicit al titularului'&&!String(V.c_anexe).includes('împuternicirea'))e('Solicitantul este împuternicit, dar împuternicirea nu e bifată la anexe')}
+ if(doc==='ac'){const S=suprafete(P),x=expira(P),lim=(a,b,t)=>{if(isFinite(a)&&isFinite(b))a<=b+1e-9?o(`${t} total, ${fmt(a)}, se încadrează în limita de ${fmt(b)}`):e(`${t} total este ${fmt(a)} și depășește limita de ${fmt(b)} din certificatul de urbanism`)};
+  lim(S.pot,n('pot_max'),'POT');lim(S.cut,n('cut_max'),'CUT');
+  if(x)x<azi?e(`Certificatul de urbanism a expirat la ${dz(x)}`):o(`Certificatul de urbanism este valabil până la ${dz(x)}`);
+  if(['c','d','u'].some(k=>S.ds[k]>S.ex[k]))e('Suprafața desființată este mai mare decât cea existentă');
+  if(interv(V)&&!desf(V))w('La intervenții, nivelurile din memoriu trebuie să descrie situația finală, nu doar partea nouă');
+  if(interv(V)&&!desf(V)&&['ace_hc','ace_hm','ace_vol','ace_sis','ace_mat','ace_stab'].some(k=>!V[k]))w('La fișa clădirii lipsesc unele date existente. Unde e scrisă o singură valoare, ea este cea propusă');
+  if(!V.ac_v_rez)w('Nu e trecut verificatorul pentru rezistență mecanică și stabilitate');
+  const an=String(V.ac_anexe??'');if(V.ac_anexe===undefined)w('Anexele sunt bifate automat. Verifică lista: cererea e o declarație pe propria răspundere');
+  if(V.ac_avize===undefined&&V.avize)w('Avizele anexate sunt preluate din lista cerută prin CU. Lasă doar ce ai obținut');
+  if(V.sol_calitate==='împuternicit al titularului')w('Solicitantul este împuternicit. Formularul nu are rubrică pentru împuternicire, deci adaug-o la dosar');
+  w('„Dreapta” și „stânga” terenului sunt socotite privind dinspre stradă');
+  if(P.imob.length)w('Formularul cere câte o anexă tehnică pentru fiecare imobil. Aici se completează cea pentru imobilul 1');
+  if(V.c_incadrare==='lucrări inginerești')w('Punctele 10-13, pentru lucrări inginerești, rămân de completat în Word')}
  if(doc==='memcu'&&V.c_operatie!=='DESFIINȚARE'){if(st&&n('cu_sc')>st)e('Aria construită este mai mare decât terenul');if(n('cu_sd')<n('cu_sc'))e('Aria desfășurată este mai mică decât cea construită')}
  if(doc==='pud'){
   const cmp=(a,b,t)=>{if(isFinite(a)&&isFinite(b))a<=b+1e-9?o(`${t} se încadrează în limita de ${fmt(b)}`):e(`${t}: ${fmt(a)} depășește limita de ${fmt(b)} din documentația în vigoare`)};

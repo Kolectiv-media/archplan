@@ -1,13 +1,13 @@
 // Fila „Documente”: datele se scriu o dată pe proiect și ajung în toate documentele
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa } from './campuri.js'
+import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
-import { cerereWord } from './cerere.js'
+import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
-const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, mod: Date.now() })
+const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, mod: Date.now() })
 
 export default function Documente({ project, onSave, T }) {
   const [P, setP] = useState(() => fisa(project))
@@ -76,7 +76,7 @@ export default function Documente({ project, onSave, T }) {
 
   const camp = (f, k) => {
     if (f.g) return <h4 key={k} style={{ fontSize: 15, margin: '22px 0 12px', paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>{f.g}</h4>
-    if (f.k === 'act') { if (doc !== 'cerere') return null; const gr = cnpGresit(act.cnp), v = P.v, cine = v.sol_calitate === 'împuternicit al titularului' ? v.sol_imput : v.sol_tip === 'Firmă' ? v.sol_reprez : v.beneficiar; return (
+    if (f.k === 'act') { if (!OFICIALE.includes(doc)) return null; const gr = cnpGresit(act.cnp), v = P.v, cine = v.sol_calitate === 'împuternicit al titularului' ? v.sol_imput : v.sol_tip === 'Firmă' ? v.sol_reprez : v.beneficiar; return (
       <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '22px 0 4px', paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>Actul de identitate al celui care semnează{cine ? `: ${cine}` : ''}</h4>
         <p style={{ ...mic, margin: '8px 0 12px' }}>Datele acestea ajung doar în documentul Word. Nu se salvează în proiect și dispar când închizi aplicația.</p>
         {CAMPURI_ACT.map(c => <div key={c.id} style={{ marginBottom: 16 }}>{eticheta('act-' + c.id, c.l, true)}
@@ -90,8 +90,8 @@ export default function Documente({ project, onSave, T }) {
             <div key={v.n} style={card}><div style={{ fontWeight: 700, marginBottom: 6 }}>{v.n}</div><div style={doi}>
               {mini(`ve${j}c`, 'Vecin', <input id={`ve${j}c`} value={v.c} onChange={e => set('c', e.target.value)} style={inp} />)}
               {mini(`ve${j}l`, 'Lungime (m)', <input id={`ve${j}l`} inputMode="decimal" value={v.l} onChange={e => set('l', e.target.value)} style={inp} />)}
-              {doc === 'arh' && mini(`ve${j}r`, 'Latura este', <select id={`ve${j}r`} value={v.r} onChange={e => set('r', e.target.value)} style={inp}>{['stradă', 'lateral', 'spate'].map(o => <option key={o}>{o}</option>)}</select>)}
-              {doc === 'arh' && mini(`ve${j}d`, 'Distanța clădirii (m)', <input id={`ve${j}d`} inputMode="decimal" value={v.d} onChange={e => set('d', e.target.value)} style={inp} />)}
+              {(doc === 'arh' || doc === 'ac') && mini(`ve${j}r`, 'Latura este', <select id={`ve${j}r`} value={v.r} onChange={e => set('r', e.target.value)} style={inp}>{['stradă', 'lateral', 'spate'].map(o => <option key={o}>{o}</option>)}</select>)}
+              {(doc === 'arh' || doc === 'ac') && mini(`ve${j}d`, 'Distanța clădirii (m)', <input id={`ve${j}d`} inputMode="decimal" value={v.d} onChange={e => set('d', e.target.value)} style={inp} />)}
             </div></div>) })}
         </div></div>)
     if (f.k === 'niveluri') { const c = calc(P); return (
@@ -113,6 +113,13 @@ export default function Documente({ project, onSave, T }) {
               {P.niv.length > 1 && <button onClick={() => window.confirm(`Ștergi nivelul ${n.n || ''} cu toate încăperile?`) && schimba(x => { x.niv.splice(a, 1) })} style={btn()}>Șterge nivelul</button>}</div>
           </div>))}
         <button onClick={() => schimba(x => { x.niv.push({ n: 'Etaj ' + x.niv.length, a: '', cut: true, inc: [{ n: '', a: '', p: '' }] }) })} style={btn()}>Adaugă nivel</button></div>) }
+    if (f.k === 'imobile') { const E = { cad: 'Număr cadastral', cf: 'Carte funciară', judet: 'Județul', loc: 'Localitatea', sat: 'Satul sau sectorul', str: 'Strada', nr: 'Numărul', sc: 'Scara', et: 'Etajul', ap: 'Apartamentul', cp: 'Codul poștal' }; return (
+      <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '18px 0 4px' }}>Alte imobile</h4><div style={{ ...mic, marginBottom: 10 }}>Doar dacă cererea privește mai multe imobile. Primul este cel din proiect.</div>
+        {P.imob.map((m, j) => <div key={j} style={{ ...card, marginBottom: 10 }}><div style={{ fontWeight: 700, marginBottom: 6 }}>Imobil {j + 2}</div><div style={doi}>
+          {mini(`im${j}t`, 'Tip', <select id={`im${j}t`} value={m.tip} onChange={e => schimba(x => { x.imob[j].tip = e.target.value })} style={inp}>{['Teren', 'Construcții', 'Teren și construcții'].map(o => <option key={o}>{o}</option>)}</select>)}
+          {Object.entries(E).map(([c, l]) => <React.Fragment key={c}>{mini(`im${j}${c}`, l, <input id={`im${j}${c}`} value={m[c]} onChange={e => schimba(x => { x.imob[j][c] = e.target.value })} style={inp} />)}</React.Fragment>)}</div>
+          <button onClick={() => window.confirm(`Ștergi imobilul ${j + 2}?`) && schimba(x => { x.imob.splice(j, 1) })} style={{ ...btn(), marginTop: 10 }}>Șterge imobilul</button></div>)}
+        {P.imob.length < 6 && <button onClick={() => schimba(x => { x.imob.push({ ...IMOBIL, judet: x.v.judet || '', loc: x.v.localitate || '' }) })} style={btn()}>Adaugă imobil</button>}</div>) }
     if (f.k === 'bilant') return (
       <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '18px 0 4px' }}>Bilanț teritorial (mp)</h4>
         <div style={{ ...mic, marginBottom: 10 }}>Existent {fmt(P.bil.reduce((t, b) => t + (num(b.ex) || 0), 0))} mp, propus {fmt(P.bil.reduce((t, b) => t + (num(b.pr) || 0), 0))} mp, teren {fmt(num(P.v.s_teren)) || '–'} mp</div>
@@ -124,12 +131,14 @@ export default function Documente({ project, onSave, T }) {
           </div>))}
         <button onClick={() => schimba(x => { x.bil.push({ n: '', ex: '', pr: '' }) })} style={btn()}>Adaugă zonă</button></div>)
     if (!activ(f, P)) return null
-    const id = 'd-' + f.id, v = P.v[f.id] ?? '', set = x => schimba(n => { n.v[f.id] = x })
+    const id = 'd-' + f.id, v = val(f, P), dedus = f.auto && P.v[f.id] === undefined, set = x => schimba(n => { n.v[f.id] = x })
+    const nota = f.auto && (dedus ? String(v).trim() && <div style={{ ...mic, marginTop: 4 }}>Preluat din memoriu. Poți modifica.</div> : <button onClick={() => schimba(n => { delete n.v[f.id] })} style={{ ...btn(), marginTop: 6 }}>Revino la datele din memoriu</button>)
     if (f.k === 'chk') return <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 15, marginBottom: 14 }}><input id={id} type="checkbox" checked={!!v} onChange={e => set(e.target.checked)} style={{ width: 22, height: 22 }} />{f.l}</label>
     if (f.k === 'multi') { const a = String(v).split('|').filter(Boolean); return (
       <fieldset key={k} style={{ border: 0, padding: 0, margin: '0 0 18px' }}><legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{f.l}</legend>
         {Object.entries(f.grupe).map(([g, o]) => <div key={g} style={{ ...card, marginBottom: 8 }}>{g && <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>{g}</div>}
           {o.map(x => { const c = g ? g + ': ' + x : x, on = a.includes(c); return <label key={x} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 40, fontSize: 14 }}><input type="checkbox" checked={on} onChange={() => set((on ? a.filter(y => y !== c) : [...a, c]).join('|'))} style={{ width: 20, height: 20, flex: 'none' }} />{x}</label> })}</div>)}
+        {f.h && <div style={mic}>{f.h}</div>}{nota}
       </fieldset>) }
     const sug = typeof f.sug === 'function' ? f.sug(P.v) : f.sug
     return (
@@ -137,7 +146,7 @@ export default function Documente({ project, onSave, T }) {
         {f.k === 'area' ? <textarea id={id} value={v} onChange={e => set(e.target.value)} rows={Math.min(10, Math.max(2, String(v).split('\n').length, Math.ceil(String(v).length / 60)))} style={{ ...inp, resize: 'vertical' }} />
           : f.k === 'sel' ? <select id={id} value={v} onChange={e => set(e.target.value)} style={inp}>{f.o.map(o => <option key={o} value={o}>{o || 'Alege'}</option>)}</select>
           : <input id={id} type={f.k === 'date' ? 'date' : 'text'} inputMode={f.k === 'num' ? 'decimal' : undefined} value={v} onChange={e => set(e.target.value)} style={inp} />}
-        {f.h && <div style={{ ...mic, marginTop: 4 }}>{f.h}</div>}
+        {f.h && <div style={{ ...mic, marginTop: 4 }}>{f.h}</div>}{nota}
         {sug && !v && <button onClick={() => set(sug)} style={{ ...btn(), marginTop: 6 }}>Folosește textul propus</button>}
       </div>)
   }
@@ -146,7 +155,7 @@ export default function Documente({ project, onSave, T }) {
     setMsg('Pregătesc fișierul…')
     try {
       let b
-      if (doc === 'cerere') b = await cerereWord(PA)
+      if (OFICIALE.includes(doc)) b = await formularWord(doc, PA)
       else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, DOCUMENTE[doc].titlu)) }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = `${[P.v.nr, DOCUMENTE[doc].t].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ')}.docx`
@@ -171,7 +180,7 @@ export default function Documente({ project, onSave, T }) {
         <select id="d-sect" value={s.id} onChange={e => mergi(e.target.value)} style={{ ...inp, fontWeight: 600 }}>
           {S.map((x, j) => { const n = lipsa(P, doc, x.id).length; return <option key={x.id} value={x.id}>{j + 1}. {x.t}{n ? ` – ${n} de completat` : ' – complet'}</option> })}
         </select>
-        {doc === 'arh' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '12px 0 0' }}>{Object.entries(TIPURI).map(([k, l]) => <button key={k} aria-pressed={P.tip === k} onClick={() => schimba(n => { n.tip = k })} style={btn(P.tip === k)}>{l}</button>)}</div>}
+        {(doc === 'arh' || s.id === 'ac_mem') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '12px 0 0' }}>{Object.entries(TIPURI).map(([k, l]) => <button key={k} aria-pressed={P.tip === k} onClick={() => schimba(n => { n.tip = k })} style={btn(P.tip === k)}>{l}</button>)}</div>}
         <div style={{ marginTop: 18 }}>{s.f.map(camp)}</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
           {i ? <button onClick={() => mergi(S[i - 1].id)} style={btn()}>Înapoi</button> : <span />}
@@ -180,7 +189,7 @@ export default function Documente({ project, onSave, T }) {
 
       {mod === 'doc' && <>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}><button onClick={descarca} style={btn(true)}>Descarcă Word</button><span role="status" style={mic}>{msg}</span></div>
-{doc === 'cerere' ? <Oficial P={PA} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
+{OFICIALE.includes(doc) ? <Oficial key={doc} tip={doc} P={PA} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
 
       {mod === 'ver' && <>
         {verificari(doc, PA).map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
@@ -212,11 +221,11 @@ function Foaie({ P, doc, onGol }) {
 }
 
 // Previzualizarea formularului oficial: chiar fișierul Word, afișat pe ecran
-function Oficial({ P, T, lipsa, mergi }) {
+function Oficial({ tip, P, T, lipsa, mergi }) {
   const loc = useRef(null), cadru = useRef(null), [stare, setStare] = useState('Se pregătește formularul…')
   useEffect(() => {
     let viu = true
-    Promise.all([import('docx-preview'), cerereWord(P)]).then(async ([d, b]) => {
+    Promise.all([import('docx-preview'), formularWord(tip, P)]).then(async ([d, b]) => {
       if (!viu || !loc.current) return
       await d.renderAsync(b, loc.current, null, { inWrapper: false, ignoreLastRenderedPageBreak: true, className: 'formular' })
       const pag = loc.current.querySelector('section'); if (!viu || !pag) return
