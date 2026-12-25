@@ -1,4 +1,5 @@
 // Compune documentele ca listă de blocuri; aceleași blocuri merg pe ecran și în Word.
+import { cnpGresit } from './act.js'
 import {CAMP,SECTIUNI,NOU,VECHI,LUCRARI,activ,lipsa} from './campuri.js'
 export const num=x=>{if(typeof x==='number')return x;let s=String(x??'').trim().replace(/\s/g,'').replace(/[^\d.,-]/g,'');if(!s)return NaN;
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return parseFloat(s)};
@@ -234,7 +235,7 @@ function controlArh(P,azi){
 export function verificari(doc,P,azi=new Date()){
  const V=P.v,R=[],e=t=>R.push({c:'err',t}),w=t=>R.push({c:'warn',t}),o=t=>R.push({c:'ok',t}),st=num(V.s_teren),n=id=>num(V[id]);
  if(doc==='arh')R.push(...controlArh(P,azi));
- if(doc==='cerere'){w('CNP-ul și datele actului de identitate se completează de mână, pe document. Aplicația nu le păstrează');if(V.imob_tip==='Construcții'&&!n('s_ex'))w('Ai ales „Construcții”, dar lipsește suprafața construită existentă');if(V.sol_calitate==='împuternicit al titularului'&&!String(V.c_anexe).includes('împuternicirea'))e('Solicitantul este împuternicit, dar împuternicirea nu e bifată la anexe')}
+ if(doc==='cerere'){const cg=cnpGresit(P.act?.cnp);if(cg)e(cg);else if(!P.act?.cnp||!P.act?.nr)w('CNP-ul sau numărul actului de identitate nu e completat. Îl scrii la „Solicitant” sau de mână, pe document');if(V.imob_tip==='Construcții'&&!n('s_ex'))w('Ai ales „Construcții”, dar lipsește suprafața construită existentă');if(V.sol_calitate==='împuternicit al titularului'&&!String(V.c_anexe).includes('împuternicirea'))e('Solicitantul este împuternicit, dar împuternicirea nu e bifată la anexe')}
  if(doc==='memcu'&&V.c_operatie!=='DESFIINȚARE'){if(st&&n('cu_sc')>st)e('Aria construită este mai mare decât terenul');if(n('cu_sd')<n('cu_sc'))e('Aria desfășurată este mai mică decât cea construită')}
  if(doc==='pud'){
   const cmp=(a,b,t)=>{if(isFinite(a)&&isFinite(b))a<=b+1e-9?o(`${t} se încadrează în limita de ${fmt(b)}`):e(`${t}: ${fmt(a)} depășește limita de ${fmt(b)} din documentația în vigoare`)};

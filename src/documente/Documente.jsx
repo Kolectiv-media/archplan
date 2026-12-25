@@ -4,12 +4,16 @@ import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa } from './campuri
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
 import { cerereWord } from './cerere.js'
+import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
 const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, mod: Date.now() })
 
 export default function Documente({ project, onSave, T }) {
   const [P, setP] = useState(() => fisa(project))
+  const [act, setAct] = useState(() => citesteAct(project.id))
+  const PA = useMemo(() => ({ ...P, act }), [P, act])   // doar pentru cerere; P e ce se salvează
+  const scrieAct = a => { tineAct(project.id, a); setAct(a); setMsg('') }
   const [doc, setDoc] = useState(null)
   const [sect, setSect] = useState(null)
   const [mod, setMod] = useState('date')          // date | doc | ver
@@ -72,6 +76,13 @@ export default function Documente({ project, onSave, T }) {
 
   const camp = (f, k) => {
     if (f.g) return <h4 key={k} style={{ fontSize: 15, margin: '22px 0 12px', paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>{f.g}</h4>
+    if (f.k === 'act') { if (doc !== 'cerere') return null; const gr = cnpGresit(act.cnp), v = P.v, cine = v.sol_calitate === 'împuternicit al titularului' ? v.sol_imput : v.sol_tip === 'Firmă' ? v.sol_reprez : v.beneficiar; return (
+      <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '22px 0 4px', paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>Actul de identitate al celui care semnează{cine ? `: ${cine}` : ''}</h4>
+        <p style={{ ...mic, margin: '8px 0 12px' }}>Datele acestea ajung doar în documentul Word. Nu se salvează în proiect și dispar când închizi aplicația.</p>
+        {CAMPURI_ACT.map(c => <div key={c.id} style={{ marginBottom: 16 }}>{eticheta('act-' + c.id, c.l, true)}
+          <input id={'act-' + c.id} type={c.tip || 'text'} inputMode={c.num ? 'numeric' : undefined} autoComplete="off" autoCapitalize={c.id === 'serie' ? 'characters' : undefined} value={act[c.id]} onChange={e => scrieAct({ ...act, [c.id]: c.id === 'serie' ? e.target.value.toUpperCase() : e.target.value })} style={inp} />
+          {c.id === 'cnp' && gr && <div role="status" style={{ ...mic, color: T.amber, marginTop: 4 }}>{gr}</div>}</div>)}
+        {Object.values(act).some(Boolean) && <button onClick={() => scrieAct(actGol())} style={btn()}>Șterge datele din act</button>}</div>) }
     if (f.k === 'vecini') return (
       <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '18px 0 10px' }}>Vecinătăți</h4>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 10 }}>
@@ -135,7 +146,7 @@ export default function Documente({ project, onSave, T }) {
     setMsg('Pregătesc fișierul…')
     try {
       let b
-      if (doc === 'cerere') b = await cerereWord(P)
+      if (doc === 'cerere') b = await cerereWord(PA)
       else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, DOCUMENTE[doc].titlu)) }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = `${[P.v.nr, DOCUMENTE[doc].t].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ')}.docx`
@@ -143,7 +154,7 @@ export default function Documente({ project, onSave, T }) {
       setMsg('Fișier descărcat')
     } catch (e) { console.error('docx:', e); setMsg('Fișierul nu a putut fi creat. Încearcă din nou') }
   }
-  const nev = verificari(doc, P).filter(x => x.c !== 'ok').length
+  const nev = verificari(doc, PA).filter(x => x.c !== 'ok').length
 
   return (
     <div ref={sus} style={{ padding: 16, maxWidth: 900, color: T.text }}>
@@ -169,10 +180,10 @@ export default function Documente({ project, onSave, T }) {
 
       {mod === 'doc' && <>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}><button onClick={descarca} style={btn(true)}>Descarcă Word</button><span role="status" style={mic}>{msg}</span></div>
-{doc === 'cerere' ? <Oficial P={P} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
+{doc === 'cerere' ? <Oficial P={PA} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
 
       {mod === 'ver' && <>
-        {verificari(doc, P).map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
+        {verificari(doc, PA).map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
         {lipsa(P, doc).length > 0 && <><h4 style={{ fontSize: 15, margin: '20px 0 10px' }}>Date care lipsesc</h4><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{lipsa(P, doc).map(f => <button key={f.id} onClick={() => { mergi(f.sect); setTimeout(() => { const e = document.getElementById('d-' + f.id); e?.scrollIntoView({ block: 'center' }); e?.focus() }, 60) }} style={{ ...btn(), textAlign: 'left' }}>{f.l}</button>)}</div></>}</>}
     </div>)
 }
@@ -215,7 +226,7 @@ function Oficial({ P, T, lipsa, mergi }) {
   }, [P])
   return <>
     {lipsa.length > 0 && <div style={{ marginBottom: 12, fontSize: 14, color: T.textMd }}>Mai lipsesc: {lipsa.map((f, i) => <React.Fragment key={f.id}>{i > 0 && ', '}<button onClick={() => mergi(f.sect)} style={{ background: 'none', border: 0, padding: '4px 0', color: T.accent, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>{f.l}</button></React.Fragment>)}</div>}
-    <p style={{ margin: '0 0 12px', fontSize: 13, color: T.textMd }}>CNP-ul, actul de identitate și semnătura se completează de mână. Rubrica de sus o completează autoritatea.</p>
+    <p style={{ margin: '0 0 12px', fontSize: 13, color: T.textMd }}>{P.act?.cnp && P.act?.nr ? 'Semnătura se pune de mână.' : 'Semnătura se pune de mână. CNP-ul și actul de identitate le poți scrie la „Solicitant”.'} Rubrica de sus o completează autoritatea.</p>
     <div role="status" style={{ fontSize: 14, color: T.textMd }}>{stare}</div>
     <div ref={cadru} style={{ width: '100%', overflow: 'hidden', background: '#fff' }}><div ref={loc} style={{ transformOrigin: '0 0', color: '#000' }} /></div></>
 }

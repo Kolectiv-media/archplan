@@ -188,6 +188,7 @@ const ALTE=[
  {id:'sol_imput',l:'Împuternicitul: nume și prenume',k:'text',r:1,cand:v=>v.sol_calitate===IMP},
  {id:'sol_tel',l:'Telefon',k:'text',r:1},
  {id:'sol_email',l:'E-mail',k:'text',r:1},
+ {k:'act'},
  {g:'Domiciliul celui care semnează cererea'},
  {id:'d_judet',l:'Județul',k:'text',r:1},{id:'d_loc',l:'Municipiul, orașul sau comuna',k:'text',r:1},{id:'d_sat',l:'Satul sau sectorul',k:'text'},
  {id:'d_str',l:'Strada',k:'text',r:1},{id:'d_nr',l:'Numărul',k:'text',r:1},{id:'d_sc',l:'Scara',k:'text'},{id:'d_et',l:'Etajul',k:'text'},{id:'d_ap',l:'Apartamentul',k:'text'},
