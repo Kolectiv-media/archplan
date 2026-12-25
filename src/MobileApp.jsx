@@ -1,11 +1,11 @@
 // src/MobileApp.jsx — Mobile-optimized React app for ArchPlan
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
+import React, { useMemo, useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import {
   Layers, Building2, User, ArrowLeft, MoreVertical, Plus, Search,
   Send, Check, X, ChevronRight, LogOut, Sun, Moon, Monitor,
   CheckCircle, Clock, Circle, AlertCircle, FileText, Trash2,
   UserPlus, Users, Bell, CalendarDays, Share2, BarChart2,
-  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet, Receipt
+  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet, Receipt, MessageCircle
 } from 'lucide-react'
 import { useAuth } from './hooks/useAuth.jsx'
 import { useTheme } from './hooks/useTheme.jsx'
@@ -21,8 +21,9 @@ import {
   inviteToProject
 } from './lib/db.js'
 
-import ChatProiect, { Echipa } from './components/ChatProiect.jsx'
-import { ascultaCitit, necitite } from './lib/citit.js'
+import ChatProiect, { Echipa, Mesaje } from './components/ChatProiect.jsx'
+import { useMesagerie, necitite } from './lib/citit.js'
+import Notificari from './components/Notificari.jsx'
 import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 import TimelineMobil from './components/TimelineMobil.jsx'
@@ -1368,6 +1369,7 @@ function ProfileScreen({ user, projects, collabProjects, pendingRequests, approv
 
       {/* Logout */}
       <div style={{ margin: '0 16px' }}>
+        <Notificari user={user} T={T} toast={toast} />
         <button onClick={onSchimbaCod} style={{ width: '100%', minHeight: 46, marginBottom: 10, background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text, fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit' }}>
           <Lock size={16} />
           Codul pentru Contract și Financiar
@@ -1438,10 +1440,6 @@ export default function MobileApp() {
   const [shareConfigProject, setShareConfigProject] = useState(null)
   const [kbOpen, setKbOpen] = useState(false)
   const [tabInit, setTabInit] = useState(null)
-  const [citit, setCitit] = useState({})
-  const [echipe, setEchipe] = useState({})
-  useEffect(() => { if (user && accessStatus === 'approved') return listenEchipe(user.uid, setEchipe) }, [user, accessStatus])
-  useEffect(() => { if (user && accessStatus === 'approved') return ascultaCitit(user.uid, setCitit) }, [user, accessStatus])
 
   // Zona financiară: se încuie singură după 2 minute în fundal
   const [deschis, setDeschis] = useState(false)
@@ -1586,6 +1584,12 @@ export default function MobileApp() {
     setView('project')
   }
 
+  const [echipe, setEchipe] = useState({})
+  useEffect(() => { if (user && accessStatus === 'approved') return listenEchipe(user.uid, setEchipe) }, [user, accessStatus])
+  const toate = useMemo(() => [...projects, ...collabProjects], [projects, collabProjects])
+  const [mesPid, setMesPid] = useState('')
+  const { citit, noi } = useMesagerie(user, toate, accessStatus === 'approved', id => { setMesPid(id); setView('mesaje') })
+
   // ── Derive selected project from live state ────────────────────────────────
   const selectedProject = selProjId
     ? ([...projects, ...collabProjects].find(p => p.id === selProjId) || null)
@@ -1627,6 +1631,7 @@ export default function MobileApp() {
   // ── Tabs ───────────────────────────────────────────────────────────────────
   const TABS = [
     { id: 'projects', label: 'Proiecte', Icon: Layers },
+    { id: 'mesaje', label: 'Mesaje', Icon: MessageCircle },
     { id: 'today', label: 'Azi', Icon: CalendarDays },
     { id: 'oferte', label: 'Oferte', Icon: Receipt },
     { id: 'financiar', label: 'Financiar', Icon: Wallet },
@@ -1704,6 +1709,11 @@ export default function MobileApp() {
             />
           ) : view === 'today' ? (
             <TodayScreen projects={projects} collabProjects={collabProjects} T={T} onSelectProject={handleSelectProject} />
+          ) : view === 'mesaje' ? (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ padding: '0 12px', flex: 'none' }}><Notificari user={user} T={T} toast={toast} scurt /></div>
+              <div style={{ flex: 1, minHeight: 0 }}><Mesaje key={mesPid} pid={mesPid} proiecte={toate} user={user} T={T} toast={toast} citit={citit} onDeschide={id => handleSelectProject({ id })} /></div>
+            </div>
           ) : view === 'oferte' ? (
             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
               <Suspense fallback={<div style={{ color: T.textMd }}>Se încarcă…</div>}>
@@ -1746,7 +1756,7 @@ export default function MobileApp() {
           {TABS.map(tab => (
             <button
               key={tab.id}
-              onClick={() => setView(tab.id)}
+              onClick={() => { if (tab.id === 'mesaje') setMesPid(''); setView(tab.id) }}
               style={{
                 flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
                 background: 'none', border: 'none', cursor: 'pointer',
@@ -1754,7 +1764,7 @@ export default function MobileApp() {
                 minHeight: 44, fontFamily: 'inherit'
               }}
             >
-              <span style={{ position: 'relative', display: 'flex' }}><tab.Icon size={22} />{tab.id === 'projects' && [...projects, ...collabProjects].some(p => necitite(p, citit, user.uid)) && <span aria-label="mesaje necitite" style={{ position: 'absolute', top: -2, right: -4, width: 9, height: 9, borderRadius: '50%', background: T.red }} />}</span>
+              <span style={{ position: 'relative', display: 'flex' }}><tab.Icon size={22} />{tab.id === 'mesaje' && noi > 0 && <b aria-label={`${noi} mesaje necitite`} style={{ position: 'absolute', top: -5, left: 13, background: T.red, color: '#fff', borderRadius: 9, padding: '1px 5px', fontSize: 11, lineHeight: '14px' }}>{noi > 99 ? '99+' : noi}</b>}</span>
               <span style={{ fontSize: 10, fontWeight: view === tab.id ? 600 : 400 }}>{tab.label}</span>
             </button>
           ))}

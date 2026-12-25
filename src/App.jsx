@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Bell, Plus, Search, ChevronRight, AlertTriangle, CheckCircle, Clock,
@@ -14,8 +14,9 @@ import LoginPage from './pages/LoginPage.jsx'
 import { listenProjects, updateProject, createProject, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects, listenEchipe, scoateDinToate } from './lib/db.js'
 import { sendAccessRequestEmail } from './lib/emailService.js'
 
-import ChatProiect, { Echipa, AccesProiecte } from './components/ChatProiect.jsx'
-import { ascultaCitit, necitite } from './lib/citit.js'
+import ChatProiect, { Echipa, AccesProiecte, Mesaje } from './components/ChatProiect.jsx'
+import { useMesagerie, necitite } from './lib/citit.js'
+import Notificari from './components/Notificari.jsx'
 import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 
@@ -1584,7 +1585,6 @@ export default function App(){
   const [notes, setNotes] = useState([])
   const [approvedUsers, setApprovedUsers] = useState([])
   const [echipe, setEchipe] = useState({})
-  const [citit, setCitit] = useState({})
   const [expandedUser, setExpandedUser] = useState(null)
   const [autoOpenAviz, setAutoOpenAviz] = useState(null)
   const [adminUnlocked, setAdminUnlocked] = useState(false)
@@ -1699,7 +1699,6 @@ export default function App(){
     return listenMyInvitations(user.email, setMyInvitations);
   },[user]);
 
-  useEffect(()=>{ if(!user) return; return ascultaCitit(user.uid, setCitit); },[user]);
 
   // Project members (owner's UID is needed for collab projects)
   useEffect(()=>{
@@ -1761,7 +1760,9 @@ export default function App(){
 
   const showToast=useCallback((msg,c)=>{setToast({msg,c:c||T.green});setTimeout(()=>setToast(null),3500);},[T]);
 
-  const allProjects=[...projects,...collabProjects];
+  const allProjects=useMemo(()=>[...projects,...collabProjects],[projects,collabProjects]);
+  const [mesPid,setMesPid]=useState('');
+  const {citit,noi}=useMesagerie(user,allProjects,accessStatus==='approved',id=>{setMesPid(id);setNavSection('mesaje');navigate('/')});
   const sel=allProjects.find(p=>p.id===selId);
   const chatUnreadProjects=new Set(user?allProjects.filter(p=>necitite(p,citit,user.uid)).map(p=>p.id):[]);
   const ro=!!sel?._isCollab;
@@ -2037,6 +2038,7 @@ export default function App(){
                 {id:'arhitectura', label:'Arhitectură', color:'#f85149'},
                 {id:'urbanism',    label:'Urbanism',    color:'#3fb950'},
                 {id:'avize',       label:'Avize',       color:'#58a6ff'},
+                {id:'mesaje',      label:noi?`Mesaje (${noi})`:'Mesaje', color:'#58a6ff'},
                 {id:'oferte',      label:'Oferte',      color:'#f0883e'},
                 {id:'financiar',   label:'Financiar',   color:'#d29922', locked:true},
               ].map(s=>(
@@ -2330,6 +2332,11 @@ export default function App(){
                   : projects
                 return navSection==='avize' ? (
                   <AvizeDashboard projects={projects} T={T} onNavigate={(projId,tab,avizId)=>navTo(projId,tab,avizId||null)}/>
+                ) : navSection==='mesaje' ? (
+                  <div>
+                    <Notificari user={user} T={T} toast={m=>showToast(m,T.green)}/>
+                    <div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:'hidden'}}><Mesaje key={mesPid} pid={mesPid} proiecte={allProjects} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 320px))" onMesajNou={playMsgBeep} onDeschide={id=>navTo(id,'chat',null)}/></div>
+                  </div>
                 ) : navSection==='oferte' ? (
                   <Suspense fallback={<div style={{color:T.textMd}}>Se încarcă…</div>}>
                     <Oferte user={user} T={T} deschis={adminUnlocked} cereCod={fn=>requirePin(fn,'Scrie codul pentru Tarife.')} toast={m=>showToast(m,T.green)}

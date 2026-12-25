@@ -131,7 +131,7 @@ npm install -g firebase-tools
 firebase init functions
 ```
 
-Exemplu funcție (functions/index.js):
+Exemplu funcție (arhiva/firebase-functions/index.js):
 ```javascript
 const functions = require('firebase-functions')
 const admin = require('firebase-admin')

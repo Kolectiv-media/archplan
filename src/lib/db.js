@@ -365,7 +365,7 @@ export const removeProjectMember = (ownerUid, projectId, memberUid) =>
 
 // Colaboratorul citește doar aceste părți ale proiectului; restul (contract, facturi, memorii)
 // este refuzat de regulile bazei de date, nu doar ascuns pe ecran.
-const PENTRU_ECHIPA = ['name', 'client', 'location', 'type', 'startDate', 'createdAt', 'phases', 'avize', 'specialitati', 'channels']
+const PENTRU_ECHIPA = ['name', 'client', 'location', 'type', 'startDate', 'createdAt', 'phases', 'avize', 'specialitati', 'channels', 'receipts']
 
 export const listenCollabProjects = (uid, cb) => {
   const asculta = new Map(), date = new Map()
@@ -380,7 +380,7 @@ export const listenCollabProjects = (uid, cb) => {
       asculta.set(pid, PENTRU_ECHIPA.map(k => onValue(ref(rtdb, `users/${ownerUid}/projects/${pid}/${k}`), s => {
         const d = date.get(pid); if (!d) return
         date.set(pid, { ...d, [k]: s.val() ?? undefined }); notify()
-      }, () => { opreste(pid); notify() })))   // acces retras de titular
+      }, () => { if (k === 'receipts') return; opreste(pid); notify() })))   // acces retras de titular
     }
     notify()
   }, () => cb([]))
@@ -393,3 +393,7 @@ export const scoateDinToate = async (ownerUid, email) => {
   const v = (await get(ref(rtdb, `projectMembers/${ownerUid}`))).val() || {}
   await Promise.all(Object.entries(v).flatMap(([pid, m]) => Object.entries(m).filter(([, d]) => d.email === email).map(([u]) => removeProjectMember(ownerUid, pid, u))))
 }
+
+export const checkOwner = async email => { const o = await getOwnerEmail(); return !!o && o === email }
+// Mesajul apare imediat; `gata` se încheie când serverul îl confirmă
+export const trimiteMesaj = (ownerUid, pid, canal, d) => { const r = push(ref(rtdb, `users/${ownerUid}/projects/${pid}/channels/${canal}/messages`)); return { id: r.key, gata: set(r, { ...d, createdAt: serverTimestamp() }) } }

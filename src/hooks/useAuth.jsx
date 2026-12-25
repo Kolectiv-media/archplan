@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail
 } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase.js'
+import { oprestePush, insigna } from '../lib/push.js'
 import { getUserProfile, saveUserProfile } from '../lib/db.js'
 
 const AuthContext = createContext(null)
@@ -41,7 +42,8 @@ export function AuthProvider({ children }) {
 
   const resetPassword = email => { auth.languageCode = 'ro'; return sendPasswordResetEmail(auth, email) }
 
-  const logout = () => signOut(auth)
+  // La deconectare, aparatul nu mai primește mesajele contului
+  const logout = async () => { try { await oprestePush(); insigna(0) } catch { /* continuă */ } return signOut(auth) }
 
   const updateMyProfile = async (data) => {
     if (!user) return

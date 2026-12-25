@@ -44,6 +44,18 @@
                   }
                 }
               }
+            },
+            "receipts": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()",
+              "$u": {
+                ".write": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists() && auth.uid == $u"
+              }
+            },
+            "push": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()",
+              "$u": {
+                ".write": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists() && auth.uid == $u"
+              }
             }
           }
         }

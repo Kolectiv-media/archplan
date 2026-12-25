@@ -10,7 +10,8 @@ import './styles/global.css'
 const OfertaClient = lazy(() => import('./oferte/OfertaClient.jsx'))
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()))
+  navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => { const u = (x.active || x.waiting || x.installing)?.scriptURL || ''; if (!u.endsWith('/sw.js')) x.unregister() }))
+  if (!/^\/[oc]\//.test(window.location.pathname)) navigator.serviceWorker.register('/sw.js').catch(e => console.warn('sw:', e.message))
 }
 
 const isMobileDevice = () =>
