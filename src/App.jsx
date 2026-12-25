@@ -11,7 +11,7 @@ import {
 import { useAuth } from './hooks/useAuth.jsx'
 import { COMPANY } from './lib/constants.js'
 import LoginPage from './pages/LoginPage.jsx'
-import { listenProjects, updateProject, createProject, listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects } from './lib/db.js'
+import { listenProjects, updateProject, createProject, listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects } from './lib/db.js'
 import { sendMentionEmail, sendAccessRequestEmail, sendInvitationEmail } from './lib/emailService.js'
 
 /* ─── THEME ─────────────────────────────────────────────────────────────────── */
@@ -2542,20 +2542,19 @@ export default function App(){
     if(!shareTargetProj || !user) return
     setShareLoading(true)
     try {
-      const stripAttachments = (arr) => (arr||[]).map(x=>({...x,attachments:[]}))
-      const data = {
-        n: shareTargetProj.name, c: shareTargetProj.client, l: shareTargetProj.location,
-        s: shareTargetProj.startDate, t: shareTargetProj.type,
-        note: shareConfig.clientNote||'',
-        ph: shareConfig.faze ? stripAttachments(cleanForShare(shareTargetProj.phases||[])) : [],
-        av: shareConfig.avize ? stripAttachments(cleanForShare(shareTargetProj.avize||[])) : [],
-        cfg: shareConfig,
-      }
-      const token = 'b64_' + btoa(unescape(encodeURIComponent(JSON.stringify(data))))
+      // Același link ca pe telefon: scurt, doar cu secțiunile alese
+      const cfg = {showPhases:!!shareConfig.faze, showAvize:!!shareConfig.avize, showSpec:false}
+      const proj = {...shareTargetProj, clientNote:shareConfig.clientNote||''}
+      let token = clientToken(shareTargetProj)
+      try {
+        await Promise.race([
+          publishClientView(token, shareTargetProj.ownerUid||user.uid, shareTargetProj.id, proj, cfg),
+          new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),5000))
+        ])
+      } catch { token = encodeShareToken(proj, cfg, shareConfig.clientNote||'') }
       setShareToken(token)
-      const url = `${window.location.origin}/?share=${encodeURIComponent(token)}`
-      navigator.clipboard.writeText(url).catch(()=>{})
-      showToast('Link copiat! ✓', T.green)
+      const ok = await navigator.clipboard.writeText(`${window.location.origin}/c/${token}`).then(()=>true,()=>false)
+      showToast(ok?'Link copiat! ✓':'Link generat. Copiază-l din fereastră', T.green)
     } catch(e) {
       console.error('Share generation error:', e)
       showToast('Eroare la generarea linkului', T.red)
@@ -3291,20 +3290,20 @@ export default function App(){
               <>
                 <div style={{fontSize:11,color:T.green,fontWeight:600,marginBottom:10,display:'flex',alignItems:'center',gap:6}}>
                   <CheckCircle size={14}/>
-                  Link generat și copiat în clipboard
+                  Link generat
                 </div>
                 <div style={{background:T.bg,border:`1px solid ${T.accent}55`,borderRadius:7,padding:'10px 12px',fontSize:11,color:T.accent,wordBreak:'break-all',marginBottom:6,userSelect:'all',cursor:'text'}}>
-                  {window.location.origin}/?share={shareToken}
+                  {window.location.origin}/c/{shareToken}
                 </div>
                 <div style={{fontSize:10,color:T.textDim,marginBottom:14}}>
                   Trimite acest link clientului. Nu necesită cont sau autentificare.
                 </div>
                 <div style={{display:'flex',gap:8,justifyContent:'flex-end',flexWrap:'wrap'}}>
-                  <button onClick={()=>window.open(`${window.location.origin}/?share=${encodeURIComponent(shareToken)}`,'_blank')}
+                  <button onClick={()=>window.open(`${window.location.origin}/c/${shareToken}`,'_blank')}
                     style={{background:'transparent',border:`1px solid ${T.border}`,borderRadius:7,padding:'7px 12px',color:T.textMd,cursor:'pointer',fontSize:12,fontFamily:'inherit',display:'flex',alignItems:'center',gap:5}}>
                     <ExternalLink size={11}/>Testează
                   </button>
-                  <button onClick={()=>{navigator.clipboard.writeText(`${window.location.origin}/?share=${encodeURIComponent(shareToken)}`);showToast('Link copiat din nou!',T.green);}}
+                  <button onClick={()=>{navigator.clipboard.writeText(`${window.location.origin}/c/${shareToken}`).then(()=>showToast('Link copiat!',T.green),()=>showToast('Copierea nu a fost permisă. Selectează adresa de mai sus',T.red));}}
                     style={{background:T.accentBg,border:`1px solid ${T.accent}44`,borderRadius:7,padding:'7px 14px',color:T.accent,cursor:'pointer',fontSize:12,fontFamily:'inherit',fontWeight:600}}>
                     Copiază din nou
                   </button>

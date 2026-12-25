@@ -1216,22 +1216,28 @@ function ShareConfigSheet({ project, ownerUid, user, T, toast, onClose }) {
   const [shortening, setShortening] = useState(false)
   const urlInputRef = useRef(null)
 
-  const copyUrl = (url) => {
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(url).then(() => toast('Link copiat!')).catch(() => legacyCopy(url))
-    } else {
-      legacyCopy(url)
-    }
-  }
-
+  const [copied, setCopied] = useState(null)   // null | 'ok' | 'fail'
   const legacyCopy = (url) => {
     const el = document.createElement('textarea')
     el.value = url
-    el.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0'
+    el.readOnly = true
+    el.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'
     document.body.appendChild(el)
-    el.focus(); el.select()
-    try { document.execCommand('copy'); toast('Link copiat!') } catch { toast('Copiați manual linkul de sus') }
+    el.focus(); el.select(); el.setSelectionRange(0, url.length)
+    let ok = false
+    try { ok = document.execCommand('copy') } catch { ok = false }
     document.body.removeChild(el)
+    return ok
+  }
+  const copyUrl = async (url) => {
+    let ok = false
+    try { await navigator.clipboard.writeText(url); ok = true } catch { ok = legacyCopy(url) }
+    setCopied(ok ? 'ok' : 'fail')
+    if (!ok) { urlInputRef.current?.focus(); urlInputRef.current?.setSelectionRange(0, url.length) }
+  }
+  const sendUrl = async (url) => {
+    try { await navigator.share({ title: project.name, url }) }
+    catch (e) { if (e?.name !== 'AbortError') copyUrl(url) }
   }
 
   const generate = async () => {
@@ -1241,6 +1247,7 @@ function ShareConfigSheet({ project, ownerUid, user, T, toast, onClose }) {
     // Always generate base64url instantly — guaranteed to work
     const b64Tok = encodeShareToken(proj, config, clientNote)
     const longUrl = `${window.location.origin}/c/${b64Tok}`
+    setCopied(null)
     setGeneratedUrl(longUrl)
     setIsPermanent(false)
     setShortening(true)
@@ -1343,8 +1350,19 @@ function ShareConfigSheet({ project, ownerUid, user, T, toast, onClose }) {
                 cursor: 'pointer', fontFamily: 'inherit'
               }}
             >
-              Copiază link
+              {copied === 'ok' ? 'Copiat ✓' : 'Copiază link'}
             </button>
+            {copied === 'fail' && (
+              <div style={{ fontSize: 12, color: T.red, marginTop: 8 }}>
+                Telefonul nu a permis copierea. Ține apăsat pe adresa de sus și alege Copiază, sau folosește Trimite.
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              {typeof navigator.share === 'function' && (
+                <button onClick={() => sendUrl(generatedUrl)} style={{ flex: 1, minHeight: 44, background: 'transparent', border: `1px solid ${T.border}`, borderRadius: 6, color: T.text, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Trimite</button>
+              )}
+              <a href={generatedUrl} target="_blank" rel="noreferrer" style={{ flex: 1, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${T.border}`, borderRadius: 6, color: T.text, fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>Deschide</a>
+            </div>
           </div>
         )}
 
