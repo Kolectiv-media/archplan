@@ -15,7 +15,7 @@ import {
   checkAccess, initAccessControl, requestAccess,
   listenPendingRequests, listenApprovedUsers, listenConnected,
   listenMyInvitations, acceptInvitation, declineInvitation,
-  listenProjectMembers, listenCollabProjects,
+  listenProjectMembers, listenCollabProjects, listenEchipe,
   approveAccess, rejectAccess, revokeAccess,
   publishClientView, clientToken, encodeShareToken,
   inviteToProject
@@ -199,7 +199,7 @@ const inp = T => ({
 // ════════════════════════════════════════════════════════════════════════════
 
 // ── ProjectList ───────────────────────────────────────────────────────────────
-function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare, citit }) {
+function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare, citit, echipe }) {
   const [q, setQ] = useState('')
   const [menuProjId, setMenuProjId] = useState(null)
 
@@ -277,9 +277,10 @@ function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew,
                     <div style={{ position: 'relative', display: p._isCollab ? 'none' : undefined }}>
                       <button
                         onClick={e => { e.stopPropagation(); setMenuProjId(isMenuOpen ? null : p.id) }}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', color: T.textDim }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 8, margin: -4, display: 'flex', color: T.textMd }}
+                        aria-label="Opțiuni proiect"
                       >
-                        <MoreHorizontal size={16} />
+                        <MoreHorizontal size={20} />
                       </button>
                       {isMenuOpen && (
                         <div style={{
@@ -323,6 +324,10 @@ function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew,
                     <span style={{ fontSize: 10, color: typeColor }}>{projTypeLabel(p.type)}</span>
                   </div>
                 </div>
+                {!p._isCollab && (() => { const n = Object.keys(echipe[p.id] || {}).length; return (
+                  <button onClick={() => onInvite(p)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', minHeight: 44, marginTop: 12, background: T.accentBg, border: `1px solid ${T.accent}55`, borderRadius: 8, color: T.accent, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <Users size={16} /> {n ? `Echipa: ${n} colaborator${n > 1 ? 'i' : ''}` : 'Invită în echipă'}
+                  </button>) })()}
               </div>
             </div>
           )
@@ -1434,6 +1439,8 @@ export default function MobileApp() {
   const [kbOpen, setKbOpen] = useState(false)
   const [tabInit, setTabInit] = useState(null)
   const [citit, setCitit] = useState({})
+  const [echipe, setEchipe] = useState({})
+  useEffect(() => { if (user && accessStatus === 'approved') return listenEchipe(user.uid, setEchipe) }, [user, accessStatus])
   useEffect(() => { if (user && accessStatus === 'approved') return ascultaCitit(user.uid, setCitit) }, [user, accessStatus])
 
   // Zona financiară: se încuie singură după 2 minute în fundal
@@ -1684,6 +1691,7 @@ export default function MobileApp() {
               collabProjects={collabProjects}
               myInvitations={myInvitations}
               citit={citit}
+              echipe={echipe}
               onSelect={handleSelectProject}
               onNew={() => setShowNewProj(true)}
               user={user}
