@@ -105,7 +105,7 @@ export const saveUserProfile = (uid, data) =>
   update(ref(rtdb, `users/${uid}/profile`), data)
 
 // ── CHAT MESSAGES ─────────────────────────────────────────────────────────────
-export const listenMessages = (uid, projectId, channel = 'general', cb) =>
+export const listenMessages = (uid, projectId, channel = 'general', cb, onErr) =>
   onValue(
     ref(rtdb, `users/${uid}/projects/${projectId}/channels/${channel}/messages`),
     snap => {
@@ -115,7 +115,8 @@ export const listenMessages = (uid, projectId, channel = 'general', cb) =>
             .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
         : []
       cb(msgs)
-    }
+    },
+    e => onErr?.(e)
   )
 
 export const sendMessage = async (uid, projectId, channel = 'general', data) => {
@@ -174,7 +175,7 @@ export const approveAccess = async (email) => {
       approvedEmails: [...existing, email]
     })
   }
-  await update(ref(rtdb, `accessRequests/${email.replace(/[@.]/g, '_')}`), { status: 'approved' })
+  await update(ref(rtdb, `accessRequests/${email.replace(/[@.]/g, '_')}`), { email, status: 'approved' })
 }
 
 export const rejectAccess = (email) =>
@@ -355,34 +356,40 @@ export const listenProjectMembers = (ownerUid, projectId, cb) =>
     snap => {
       const val = snap.val()
       cb(val ? Object.entries(val).map(([uid, d]) => ({ uid, ...d })) : [])
-    }
+    },
+    () => cb([])
   )
 
 export const removeProjectMember = (ownerUid, projectId, memberUid) =>
   remove(ref(rtdb, `projectMembers/${ownerUid}/${projectId}/${memberUid}`))
 
+// Colaboratorul citește doar aceste părți ale proiectului; restul (contract, facturi, memorii)
+// este refuzat de regulile bazei de date, nu doar ascuns pe ecran.
+const PENTRU_ECHIPA = ['name', 'client', 'location', 'type', 'startDate', 'createdAt', 'phases', 'avize', 'specialitati', 'channels']
+
 export const listenCollabProjects = (uid, cb) => {
-  const collabRef = ref(rtdb, `myCollabs/${uid}`)
-  const projectListeners = new Map()
-  const projectData = new Map()
-  const notify = () =>
-    cb(Array.from(projectData.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)))
-  const collabUnsub = onValue(collabRef, snap => {
+  const asculta = new Map(), date = new Map()
+  const notify = () => cb([...date.values()].filter(d => d.name).map(norm).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)))
+  const opreste = pid => { asculta.get(pid)?.forEach(u => u()); asculta.delete(pid); date.delete(pid) }
+  const stop = onValue(ref(rtdb, `myCollabs/${uid}`), snap => {
     const val = snap.val() || {}
-    for (const pid of projectListeners.keys()) {
-      if (!val[pid]) { projectListeners.get(pid)(); projectListeners.delete(pid); projectData.delete(pid); }
-    }
+    for (const pid of [...asculta.keys()]) if (!val[pid]) opreste(pid)
     for (const [pid, { ownerUid, ownerEmail = '' }] of Object.entries(val)) {
-      if (!projectListeners.has(pid)) {
-        const u = onValue(ref(rtdb, `users/${ownerUid}/projects/${pid}`), psnap => {
-          if (psnap.exists()) projectData.set(pid, norm({ id: pid, ownerUid, ownerEmail, _isCollab: true, ...psnap.val() }))
-          else projectData.delete(pid)
-          notify()
-        })
-        projectListeners.set(pid, u)
-      }
+      if (asculta.has(pid)) continue
+      date.set(pid, { id: pid, ownerUid, ownerEmail, _isCollab: true })
+      asculta.set(pid, PENTRU_ECHIPA.map(k => onValue(ref(rtdb, `users/${ownerUid}/projects/${pid}/${k}`), s => {
+        const d = date.get(pid); if (!d) return
+        date.set(pid, { ...d, [k]: s.val() ?? undefined }); notify()
+      }, () => { opreste(pid); notify() })))   // acces retras de titular
     }
-    if (!Object.keys(val).length) notify()
-  })
-  return () => { collabUnsub(); projectListeners.forEach(u => u()); }
+    notify()
+  }, () => cb([]))
+  return () => { stop(); [...asculta.keys()].forEach(opreste) }
+}
+
+// Toate echipele titularului: { proiect: { uid: { email, name } } }
+export const listenEchipe = (ownerUid, cb) => onValue(ref(rtdb, `projectMembers/${ownerUid}`), s => cb(s.val() || {}), () => cb({}))
+export const scoateDinToate = async (ownerUid, email) => {
+  const v = (await get(ref(rtdb, `projectMembers/${ownerUid}`))).val() || {}
+  await Promise.all(Object.entries(v).flatMap(([pid, m]) => Object.entries(m).filter(([, d]) => d.email === email).map(([u]) => removeProjectMember(ownerUid, pid, u))))
 }

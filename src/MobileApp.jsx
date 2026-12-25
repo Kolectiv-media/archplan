@@ -12,7 +12,6 @@ import { useTheme } from './hooks/useTheme.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import {
   listenProjects, updateProject, createProject,
-  listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg,
   checkAccess, initAccessControl, requestAccess,
   listenPendingRequests, listenApprovedUsers, listenConnected,
   listenMyInvitations, acceptInvitation, declineInvitation,
@@ -21,8 +20,9 @@ import {
   publishClientView, clientToken, encodeShareToken,
   inviteToProject
 } from './lib/db.js'
-import { sendMentionEmail } from './lib/emailService.js'
 
+import ChatProiect, { Echipa } from './components/ChatProiect.jsx'
+import { ascultaCitit, necitite } from './lib/citit.js'
 import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 import TimelineMobil from './components/TimelineMobil.jsx'
@@ -103,13 +103,6 @@ const SPECIALITATI_LIST = [
   { id: 'isu', label: 'ISU — Securitate incendiu', color: '#f85149' },
 ]
 
-const CHANNELS = [
-  { id: 'general', label: 'General' },
-  { id: 'cu', label: 'CU' },
-  { id: 'avize', label: 'Avize' },
-  { id: 'pt', label: 'PT' },
-  { id: 'ac', label: 'Dosar AC' },
-]
 
 const INST = [
   { id: 'electrica', name: 'Electrica / E.ON / CEZ', short: 'Electrică', Icon: Zap,      color: '#d29922', validity: 24 },
@@ -160,44 +153,7 @@ const Avatar = ({ name = '?', email = '', size = 32, style = {} }) => {
 }
 
 // ── MsgRow ────────────────────────────────────────────────────────────────────
-const MsgRow = ({ msg, currentUser, T, onDelete }) => {
-  const isMine = msg.uid === currentUser?.uid
-  const [showDel, setShowDel] = useState(false)
-  const ts = msg.createdAt ? new Date(msg.createdAt) : null
-
-  return (
-    <div
-      onContextMenu={e => { e.preventDefault(); if (isMine) setShowDel(s => !s) }}
-      onLongPress={() => { if (isMine) setShowDel(s => !s) }}
-      style={{ display: 'flex', flexDirection: isMine ? 'row-reverse' : 'row', gap: 8, marginBottom: 10, alignItems: 'flex-end' }}
-    >
-      {!isMine && <Avatar name={msg.displayName || '?'} size={28} />}
-      <div style={{ maxWidth: '75%' }}>
-        {!isMine && <div style={{ fontSize: 10, color: T.textDim, marginBottom: 2 }}>{msg.displayName || '?'}</div>}
-        <div style={{
-          background: isMine ? T.accent : T.panel,
-          color: isMine ? '#fff' : T.text,
-          borderRadius: isMine ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-          padding: '8px 12px', fontSize: 13, lineHeight: 1.45,
-          border: isMine ? 'none' : `1px solid ${T.border}`
-        }}>{msg.text}</div>
-        <div style={{ fontSize: 9, color: T.textDim, marginTop: 2, textAlign: isMine ? 'right' : 'left' }}>
-          {ts instanceof Date && !isNaN(ts) ? ts.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : ''}
-        </div>
-        {showDel && isMine && (
-          <button
-            onClick={() => { onDelete(msg.id); setShowDel(false) }}
-            style={{
-              display: 'block', marginTop: 4, marginLeft: 'auto',
-              background: '#f85149', border: 'none', borderRadius: 6,
-              color: '#fff', fontSize: 11, padding: '4px 10px', cursor: 'pointer', fontFamily: 'inherit'
-            }}
-          >Șterge</button>
-        )}
-      </div>
-    </div>
-  )
-}
+const Noi = ({ n, T }) => n > 0 ? <b aria-label={`${n} mesaje necitite`} style={{ marginLeft: 6, background: T.red, color: '#fff', borderRadius: 9, padding: '1px 6px', fontSize: 11 }}>{n}</b> : null
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 const Toast = ({ msg, T }) => (
@@ -243,7 +199,7 @@ const inp = T => ({
 // ════════════════════════════════════════════════════════════════════════════
 
 // ── ProjectList ───────────────────────────────────────────────────────────────
-function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare }) {
+function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare, citit }) {
   const [q, setQ] = useState('')
   const [menuProjId, setMenuProjId] = useState(null)
 
@@ -313,12 +269,12 @@ function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew,
               <div style={{ padding: '12px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
                   <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => onSelect(p)}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 2 }}>{p.name}</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 2 }}>{p.name}<Noi n={necitite(p, citit, user.uid)} T={T} /></div>
                     <div style={{ fontSize: 12, color: T.textMd }}>{p.client}</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                     {p._isCollab && <Chip label="Colaborator" color={T.purple} small />}
-                    <div style={{ position: 'relative' }}>
+                    <div style={{ position: 'relative', display: p._isCollab ? 'none' : undefined }}>
                       <button
                         onClick={e => { e.stopPropagation(); setMenuProjId(isMenuOpen ? null : p.id) }}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex', color: T.textDim }}
@@ -345,7 +301,7 @@ function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew,
                               onClick={e => { e.stopPropagation(); setMenuProjId(null); onInvite(p) }}
                               style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '11px 14px', background: 'none', border: 'none', cursor: 'pointer', color: T.text, fontSize: 13, textAlign: 'left', fontFamily: 'inherit' }}
                             >
-                              <UserPlus size={13} color={T.accent} /> Invită colaborator
+                              <UserPlus size={13} color={T.accent} /> Echipa și invitații
                             </button>
                           )}
                         </div>
@@ -426,7 +382,7 @@ function NewProjectSheet({ T, onClose, onSave }) {
                   color: form.type === t.id ? t.color : T.textMd, fontSize: 11, fontWeight: 600,
                   cursor: 'pointer', fontFamily: 'inherit'
                 }}
-              >{t.cod && !deschis && <Lock size={12} style={{ marginRight: 4, verticalAlign: -1 }} />}{t.label}</button>
+              >{t.cod && !deschis && <Lock size={12} style={{ marginRight: 4, verticalAlign: -1 }} />}{t.label}{t.id === 'chat' && <Noi n={noi} T={T} />}</button>
             ))}
           </div>
         </div>
@@ -678,7 +634,7 @@ function AvizeTab({ project, ownerUid, T, toast }) {
                   )}
                 </div>
 
-                <button onClick={e => removeAviz(e, av.avizId)}
+                <button className="titular" onClick={e => removeAviz(e, av.avizId)}
                   style={{ background: 'none', border: '1px solid #f8514944', borderRadius: 8, padding: '8px', color: '#f85149', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
                   Elimină aviz
                 </button>
@@ -689,7 +645,7 @@ function AvizeTab({ project, ownerUid, T, toast }) {
       })}
 
       {/* Add aviz section */}
-      <div style={{ padding: '12px 16px' }}>
+      <div className="titular" style={{ padding: '12px 16px' }}>
         {!showAdd ? (
           available.length > 0 && (
             <button onClick={() => setShowAdd(true)}
@@ -817,143 +773,10 @@ function SpecialitatiTab({ project, ownerUid, T, toast }) {
   )
 }
 
-// ── ChatTab ───────────────────────────────────────────────────────────────────
-function ChatTab({ project, ownerUid, user, T, toast }) {
-  const [channel, setChannel] = useState('general')
-  const [messages, setMessages] = useState([])
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
-  const [kbOpen, setKbOpen] = useState(false)
-  const listRef = useRef(null)
-  const inputRef = useRef(null)
-
-  useEffect(() => {
-    const unsub = listenMessages(ownerUid, project.id, channel, msgs => {
-      setMessages(msgs.map(m => ({
-        ...m,
-        createdAt: m.createdAt ? new Date(m.createdAt) : null
-      })))
-    })
-    return unsub
-  }, [ownerUid, project.id, channel])
-
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
-    }
-  }, [messages])
-
-  // Detect keyboard open via visual viewport
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const handler = () => {
-      const diff = window.innerHeight - vv.height
-      setKbOpen(diff > 150)
-    }
-    vv.addEventListener('resize', handler)
-    return () => vv.removeEventListener('resize', handler)
-  }, [])
-
-  const send = async () => {
-    if (!text.trim() || sending) return
-    setSending(true)
-    try {
-      await dbSendMsg(ownerUid, project.id, channel, {
-        uid: user.uid,
-        displayName: user.displayName || user.email?.split('@')[0] || 'User',
-        text: text.trim(),
-        attachments: [],
-      })
-      setText('')
-    } catch {
-      toast('Eroare la trimitere')
-    }
-    setSending(false)
-  }
-
-  const deleteMsg = async (msgId) => {
-    try {
-      await dbDeleteMsg(ownerUid, project.id, channel, msgId)
-    } catch {
-      toast('Eroare la ștergere')
-    }
-  }
-
-  const bottomPad = kbOpen ? 0 : 60 + 'px'
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Channel selector */}
-      <div style={{
-        display: 'flex', gap: 6, padding: '8px 12px', borderBottom: `1px solid ${T.border}`,
-        overflowX: 'auto', scrollbarWidth: 'none', flexShrink: 0
-      }}>
-        {CHANNELS.map(ch => (
-          <button
-            key={ch.id}
-            onClick={() => setChannel(ch.id)}
-            style={{
-              padding: '5px 14px', borderRadius: 20, border: `1px solid ${channel === ch.id ? T.accent : T.border}`,
-              background: channel === ch.id ? T.accentBg : 'transparent',
-              color: channel === ch.id ? T.accent : T.textMd,
-              fontSize: 12, fontWeight: channel === ch.id ? 700 : 400,
-              cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0
-            }}
-          >{ch.label}</button>
-        ))}
-      </div>
-
-      {/* Messages */}
-      <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: '12px 14px' }}>
-        {messages.length === 0 && (
-          <div style={{ textAlign: 'center', color: T.textDim, fontSize: 13, paddingTop: 32 }}>
-            Niciun mesaj în #{CHANNELS.find(c => c.id === channel)?.label || channel}
-          </div>
-        )}
-        {messages.map(msg => (
-          <MsgRow key={msg.id} msg={msg} currentUser={user} T={T} onDelete={deleteMsg} />
-        ))}
-      </div>
-
-      {/* Input */}
-      <div style={{
-        display: 'flex', gap: 8, padding: '10px 12px',
-        paddingBottom: `calc(10px + ${kbOpen ? '0px' : 'env(safe-area-inset-bottom, 0px)'})`,
-        borderTop: `1px solid ${T.border}`, background: T.sidebar, flexShrink: 0
-      }}>
-        <input
-          ref={inputRef}
-          value={text}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-          placeholder="Mesaj…"
-          style={{
-            flex: 1, background: T.panel, border: `1px solid ${T.border}`, borderRadius: 20,
-            padding: '9px 14px', color: T.text, fontSize: 14, outline: 'none', fontFamily: 'inherit'
-          }}
-        />
-        <button
-          onClick={send} disabled={!text.trim() || sending}
-          style={{
-            width: 40, height: 40, borderRadius: '50%', background: T.accent, border: 'none',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: !text.trim() || sending ? 'not-allowed' : 'pointer',
-            opacity: !text.trim() || sending ? 0.5 : 1, flexShrink: 0
-          }}
-        >
-          <Send size={16} color="#fff" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // ── ProjectDetail ─────────────────────────────────────────────────────────────
 const CULORI_FAZE = { CU: '#d29922', Avize: '#58a6ff', PT: '#bc8cff', AC: '#3fb950' }
 
-function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cereCod, tabInit }) {
+function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cereCod, tabInit, citit }) {
   const [tab, setTab] = useState(tabInit || 'faze')
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -961,11 +784,14 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cere
   const phases = Array.isArray(project.phases) ? project.phases : []
   const pct = pctOf(phases)
 
+  const noi = necitite(project, citit, user.uid)
+  const ro = !!project._isCollab
+
   const TABS = [
     { id: 'faze', label: 'Faze' },
     { id: 'avize', label: 'Avize' },
     { id: 'specialitati', label: 'Specialități' },
-    { id: 'documente', label: 'Memorii și cereri' },
+    ...(project._isCollab ? [] : [{ id: 'documente', label: 'Memorii și cereri' }]),
     { id: 'timeline', label: 'Timeline' },
     { id: 'chat', label: 'Chat' },
     ...(project._isCollab ? [] : [{ id: 'contract', label: 'Contract', cod: true }]),
@@ -1035,15 +861,17 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cere
 
       {/* Content */}
       <div style={{ flex: 1, overflowY: tab === 'chat' ? 'hidden' : 'auto', display: 'flex', flexDirection: 'column' }}>
-        {tab === 'faze' && <FazeTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
-        {tab === 'avize' && <AvizeTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
-        {tab === 'specialitati' && <SpecialitatiTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
+        {ro && ['faze', 'avize', 'specialitati'].includes(tab) && <div style={{ padding: '10px 16px', fontSize: 13, color: T.textMd, borderBottom: `1px solid ${T.border}` }}>Doar vizualizare. Modificările le face titularul proiectului.</div>}
+        {ro && <style>{'.numai-citire{border:0;margin:0;padding:0;min-width:0}.numai-citire[disabled] .titular{display:none!important}.numai-citire[disabled] button,.numai-citire[disabled] input,.numai-citire[disabled] textarea{pointer-events:none}'}</style>}
+        {tab === 'faze' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><FazeTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
+        {tab === 'avize' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><AvizeTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
+        {tab === 'specialitati' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><SpecialitatiTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
         {tab === 'documente' && <Suspense fallback={<div style={{ padding: 16, color: T.textMd }}>Se încarcă…</div>}><Documente key={project.id} project={project} onSave={d => updateProject(ownerUid, project.id, { documente: d })} T={T} /></Suspense>}
         {tab === 'timeline' && <TimelineMobil phases={phases} azi={localDate()} culori={CULORI_FAZE} T={T} />}
         {tab === 'contract' && (deschis
           ? <Contract key={project.id} project={project} onSave={d => updateProject(user.uid, project.id, d)} T={T} />
           : <Blocat T={T} onClick={() => cereCod(() => {})} />)}
-        {tab === 'chat' && <ChatTab project={project} ownerUid={ownerUid} user={user} T={T} toast={toast} />}
+        {tab === 'chat' && <ChatProiect key={project.id} project={project} user={user} T={T} toast={toast} citit={citit} />}
       </div>
     </div>
   )
@@ -1409,54 +1237,15 @@ function ShareConfigSheet({ project, ownerUid, user, T, toast, onClose }) {
 
 // ── InviteSheet ───────────────────────────────────────────────────────────────
 function InviteSheet({ project, user, T, toast, onClose }) {
-  const [email, setEmail] = useState('')
-  const [sending, setSending] = useState(false)
-
-  const send = async () => {
-    if (!email.trim() || sending) return
-    setSending(true)
-    try {
-      await inviteToProject(user.uid, project.id, project.name, user.email, email.trim().toLowerCase())
-      toast('Invitație trimisă!')
-      onClose()
-    } catch (err) {
-      toast('Eroare la trimitere invitație')
-    }
-    setSending(false)
-  }
-
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.6)' }} />
-      <div style={{ position: 'relative', background: T.panel, borderRadius: '16px 16px 0 0', padding: '20px 20px calc(20px + env(safe-area-inset-bottom))' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: T.text }}>Invită colaborator</div>
-            <div style={{ fontSize: 12, color: T.textDim, marginTop: 2 }}>{project.name}</div>
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}><X size={20} color={T.textDim} /></button>
+      <div role="dialog" aria-label="Echipa proiectului" style={{ position: 'relative', background: T.panel, borderRadius: '16px 16px 0 0', maxHeight: '88%', overflowY: 'auto', padding: '20px 20px calc(20px + env(safe-area-inset-bottom))' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ flex: 1 }}><div style={{ fontSize: 17, fontWeight: 700, color: T.text }}>Echipa proiectului</div><div style={{ fontSize: 13, color: T.textMd }}>{project.name}</div></div>
+          <button aria-label="Închide" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 10 }}><X size={20} color={T.textMd} /></button>
         </div>
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 11, color: T.textDim, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Email colaborator</div>
-          <input
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && send()}
-            placeholder="colaborator@exemplu.ro"
-            autoFocus
-            style={inp(T)}
-          />
-        </div>
-        <button
-          onClick={send} disabled={!email.trim() || sending}
-          style={{
-            width: '100%', background: T.accent, border: 'none', borderRadius: 10,
-            padding: '13px', color: '#fff', fontWeight: 700, fontSize: 15,
-            cursor: !email.trim() || sending ? 'not-allowed' : 'pointer',
-            opacity: !email.trim() || sending ? 0.6 : 1, fontFamily: 'inherit'
-          }}
-        >{sending ? 'Se trimite…' : 'Trimite invitație'}</button>
+        <Echipa project={project} user={user} T={T} toast={toast} />
       </div>
     </div>
   )
@@ -1644,6 +1433,8 @@ export default function MobileApp() {
   const [shareConfigProject, setShareConfigProject] = useState(null)
   const [kbOpen, setKbOpen] = useState(false)
   const [tabInit, setTabInit] = useState(null)
+  const [citit, setCitit] = useState({})
+  useEffect(() => { if (user && accessStatus === 'approved') return ascultaCitit(user.uid, setCitit) }, [user, accessStatus])
 
   // Zona financiară: se încuie singură după 2 minute în fundal
   const [deschis, setDeschis] = useState(false)
@@ -1885,12 +1676,14 @@ export default function MobileApp() {
               deschis={deschis}
               cereCod={cereCod}
               tabInit={tabInit}
+              citit={citit}
             />
           ) : view === 'projects' ? (
             <ProjectList
               projects={projects}
               collabProjects={collabProjects}
               myInvitations={myInvitations}
+              citit={citit}
               onSelect={handleSelectProject}
               onNew={() => setShowNewProj(true)}
               user={user}
@@ -1953,7 +1746,7 @@ export default function MobileApp() {
                 minHeight: 44, fontFamily: 'inherit'
               }}
             >
-              <tab.Icon size={22} />
+              <span style={{ position: 'relative', display: 'flex' }}><tab.Icon size={22} />{tab.id === 'projects' && [...projects, ...collabProjects].some(p => necitite(p, citit, user.uid)) && <span aria-label="mesaje necitite" style={{ position: 'absolute', top: -2, right: -4, width: 9, height: 9, borderRadius: '50%', background: T.red }} />}</span>
               <span style={{ fontSize: 10, fontWeight: view === tab.id ? 600 : 400 }}>{tab.label}</span>
             </button>
           ))}

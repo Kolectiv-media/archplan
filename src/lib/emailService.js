@@ -52,11 +52,11 @@ export async function sendInvitationEmail({ toEmail, inviterName, inviterEmail, 
 }
 
 export async function sendMentionEmail(params) {
-  if (!WORKER_URL) return
+  if (!WORKER_URL) return false
 
   try {
     const user = getAuth().currentUser
-    if (!user) return
+    if (!user) return false
 
     const token = await user.getIdToken()
 
@@ -73,8 +73,10 @@ export async function sendMentionEmail(params) {
       const data = await res.json().catch(() => ({}))
       throw new Error(data.error ?? `HTTP ${res.status}`)
     }
+    return true
   } catch (err) {
     // Non-blocking — chat-ul funcționează și fără email
     console.warn('Email mention notification failed (non-critical):', err.message)
+    return false
   }
 }

@@ -11,9 +11,11 @@ import {
 import { useAuth } from './hooks/useAuth.jsx'
 import { COMPANY } from './lib/constants.js'
 import LoginPage from './pages/LoginPage.jsx'
-import { listenProjects, updateProject, createProject, listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects } from './lib/db.js'
-import { sendMentionEmail, sendAccessRequestEmail, sendInvitationEmail } from './lib/emailService.js'
+import { listenProjects, updateProject, createProject, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects, listenEchipe, scoateDinToate } from './lib/db.js'
+import { sendAccessRequestEmail } from './lib/emailService.js'
 
+import ChatProiect, { Echipa, AccesProiecte } from './components/ChatProiect.jsx'
+import { ascultaCitit, necitite } from './lib/citit.js'
 import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 
@@ -654,417 +656,6 @@ const playMsgBeep = () => {
 }
 
 /* ─── MSG ROW ────────────────────────────────────────────────────────────────── */
-const MsgRow = ({msg, members, currentUser, deleteMsg, T}) => {
-  const [showDel, setShowDel] = useState(false);
-  const member = members.find(m=>m.id===msg.uid);
-  const name   = member?.name || msg.displayName || "?";
-  const email  = member?.email || "";
-  const isMine = msg.uid === currentUser?.id;
-  return(
-    <div style={{display:"flex",gap:10,padding:"5px 0",position:"relative",alignItems:"flex-start"}}
-      onMouseEnter={()=>setShowDel(true)} onMouseLeave={()=>setShowDel(false)}>
-      <Avatar name={name} email={email} size={30}/>
-      <div style={{flex:1,minWidth:0}}>
-        <div style={{display:"flex",alignItems:"baseline",gap:8,marginBottom:3}}>
-          <span style={{fontSize:12,fontWeight:700,color:T.text}}>{name}</span>
-          <span style={{fontSize:10,color:T.textDim}}>{fmtT(msg.ts)}</span>
-          {isMine&&<Chip label="tu" color={T.textDim} T={T}/>}
-        </div>
-        {msg.text&&(
-          <div style={{fontSize:13,color:T.textMd,lineHeight:1.55,wordBreak:"break-word"}}>
-            <MsgText text={msg.text} T={T}/>
-          </div>
-        )}
-        {(msg.attachments||[]).map(att=>(
-          <div key={att.id} style={{display:"inline-flex",alignItems:"center",gap:6,marginTop:5,background:T.panelHov,border:`1px solid ${T.border}`,borderRadius:7,padding:"5px 10px",maxWidth:300}}>
-            {att.external?<Link2 size={12} color={T.textMd}/>:<FileText size={12} color={T.textMd}/>}
-            <a href={att.url} target="_blank" rel="noreferrer" style={{fontSize:11,color:T.blue,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1}}>{att.name}</a>
-            {att.external&&<Chip label="link" color={T.amber} T={T}/>}
-            <ExternalLink size={10} color={T.textDim}/>
-          </div>
-        ))}
-      </div>
-      {isMine&&showDel&&(
-        <button onClick={()=>deleteMsg(msg.id)}
-          style={{position:"absolute",right:0,top:4,background:T.redBg,border:`1px solid ${T.red}44`,borderRadius:5,padding:"3px 7px",cursor:"pointer",display:"flex",alignItems:"center",gap:3,color:T.red,fontSize:10,fontFamily:"inherit"}}>
-          <Trash2 size={10}/>Șterge
-        </button>
-      )}
-    </div>
-  );
-};
-
-/* ─── CHAT COMPONENT ─────────────────────────────────────────────────────────── */
-const Chat=({project,T,currentUser,showToast,approvedUsers=[],ownerUid:ownerUidProp,onNewMsg})=>{
-  const [channel,   setChannel]   = useState("general");
-  const [messages,  setMessages]  = useState([]);
-  const [text,      setText]      = useState("");
-  const [mentionQ,  setMentionQ]  = useState(null);
-  const [mentionPos,setMentionPos]= useState(0);
-  const [pendingAtt,setPendingAtt]= useState([]);
-  const [showLink,  setShowLink]  = useState(false);
-  const [extUrl,    setExtUrl]    = useState("");
-  const [extName,   setExtName]   = useState("");
-  const [showMems,  setShowMems]  = useState(false);
-  const [newMemName,setNewMemName]= useState("");
-  const [newMemEmail,setNewMemEmail]=useState("");
-  const [showNewMem,setShowNewMem]= useState(false);
-  const [members,   setMembers]   = useState(project.members||[]);
-  const { user } = useAuth();
-  const ownerUid = ownerUidProp || user?.uid
-  const bottomRef = useRef();
-  const inputRef  = useRef();
-  const seenMsgIds = useRef(new Set());
-
-  useEffect(()=>{
-    setMembers(project.members||[]);
-  },[project.members]);
-
-  useEffect(()=>{
-    seenMsgIds.current = new Set();
-  },[project.id, channel]);
-
-  useEffect(()=>{
-    if (!user || !ownerUid) return;
-    const unsub = listenMessages(ownerUid, project.id, channel, (msgs)=>{
-      const truly = msgs.filter(m=>!seenMsgIds.current.has(m.id) && m.uid !== currentUser?.id);
-      if(truly.length > 0 && seenMsgIds.current.size > 0){
-        playMsgBeep();
-        onNewMsg?.();
-      }
-      msgs.forEach(m=>seenMsgIds.current.add(m.id));
-      setMessages(msgs.map(m=>({...m, ts: m.createdAt ? new Date(m.createdAt) : m.ts})));
-    });
-    return unsub;
-  },[user, ownerUid, project.id, channel]);
-
-  useEffect(()=>{
-    bottomRef.current?.scrollIntoView({behavior:"smooth"});
-  },[messages]);
-
-  const handleTextChange=(e)=>{
-    const val=e.target.value;setText(val);
-    const cursor=e.target.selectionStart;
-    const before=val.slice(0,cursor);
-    const m=before.match(/@([^\s@][^\s@]*)$/);
-    if(m){setMentionQ(m[1]);setMentionPos(before.lastIndexOf("@"));}
-    else setMentionQ(null);
-  };
-
-  const selectMention=(member)=>{
-    const before=text.slice(0,mentionPos);
-    const after=text.slice(inputRef.current?.selectionStart||text.length);
-    setText(`${before}@${member.name} ${after}`);
-    setMentionQ(null);inputRef.current?.focus();
-  };
-
-  const handleSend=()=>{
-    if(!text.trim()&&!pendingAtt.length) return;
-    if(!user) return;
-    dbSendMsg(ownerUid, project.id, channel, {
-      uid: currentUser.id,
-      displayName: currentUser.name,
-      text: text.trim(),
-      attachments: [...pendingAtt],
-    });
-    const mentioned=[...new Set((text.match(/@([\w][\w\s]*)/g)||[]).map(m=>m.slice(1).trim()))];
-    mentioned.forEach(name=>{
-      const m=members.find(mb=>mb.name.toLowerCase()===name.toLowerCase());
-      if(m&&m.email!==currentUser.email){
-        sendMentionEmail({toEmail:m.email,toName:m.name,mentionedBy:currentUser.name,projectName:project.name,channel,messageText:text.trim(),projectId:project.id});
-        showToast(`📧 Email trimis la ${m.email} — @menționare`,T.green);
-      }
-    });
-    setText("");setPendingAtt([]);
-  };
-
-  const deleteMsg=(msgId)=>{
-    if(!user) return;
-    dbDeleteMsg(ownerUid, project.id, channel, msgId);
-  };
-
-  const addExtLink=()=>{
-    if(!extUrl.trim()) return;
-    setPendingAtt(a=>[...a,{id:uid(),name:extName||extUrl,url:extUrl,external:true}]);
-    setExtUrl("");setExtName("");setShowLink(false);
-  };
-
-  const addMember=()=>{
-    if(!newMemName.trim()||!newMemEmail.trim()||!user) return;
-    const newMem={id:uid(),name:newMemName.trim(),email:newMemEmail.trim(),role:"member"};
-    const updatedMems=[...members,newMem];
-    setMembers(updatedMems);
-    updateProject(ownerUid, project.id, {members:updatedMems});
-    setNewMemName("");setNewMemEmail("");setShowNewMem(false);
-    showToast(`👤 ${newMemName} adăugat în proiect`,T.green);
-  };
-
-  const allMentionable=[...members,...approvedUsers.filter(u=>!members.some(m=>m.email===u.email))];
-  const filteredMembers=mentionQ!==null?allMentionable.filter(m=>(m.name||m.email||'').toLowerCase().includes(mentionQ.toLowerCase())).slice(0,6):[];
-  const ChanIcon=CHANNELS.find(c=>c.id===channel)?.Icon||Hash;
-  const chanLabel=CHANNELS.find(c=>c.id===channel)?.label||channel;
-
-  const inp={background:T.bg,border:`1px solid ${T.borderLt}`,borderRadius:7,padding:"7px 10px",color:T.text,fontSize:12,outline:"none",fontFamily:"inherit"};
-
-  return(
-    <div style={{display:"flex",height:"calc(100vh - 260px)",minHeight:480,border:`1px solid ${T.border}`,borderRadius:10,overflow:"hidden",background:T.panel}}>
-
-      {/* Channel sidebar */}
-      <div style={{width:176,background:T.sidebar,borderRight:`1px solid ${T.border}`,display:"flex",flexDirection:"column",flexShrink:0}}>
-        <div style={{padding:"12px 12px 8px",borderBottom:`1px solid ${T.border}`}}>
-          <div style={{fontSize:9,fontWeight:700,color:T.textDim,textTransform:"uppercase",letterSpacing:.9}}>Canale</div>
-        </div>
-        <div style={{flex:1,padding:"6px"}}>
-          {CHANNELS.map(ch=>{
-            const unread=0;
-            return(
-              <button key={ch.id} onClick={()=>setChannel(ch.id)}
-                style={{width:"100%",display:"flex",alignItems:"center",gap:7,padding:"7px 10px",borderRadius:7,
-                  background:channel===ch.id?`${T.accent}14`:"transparent",
-                  color:channel===ch.id?T.text:T.textMd,
-                  border:`1px solid ${channel===ch.id?T.accent+"33":"transparent"}`,
-                  cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:channel===ch.id?600:400,
-                  textAlign:"left",transition:"all .12s",justifyContent:"space-between"}}
-                onMouseEnter={e=>{if(channel!==ch.id)e.currentTarget.style.background=T.panelHov}}
-                onMouseLeave={e=>{if(channel!==ch.id)e.currentTarget.style.background="transparent"}}>
-                <span style={{display:"flex",alignItems:"center",gap:7}}><ch.Icon size={12}/>{ch.label}</span>
-                {unread>0&&<span style={{width:6,height:6,borderRadius:"50%",background:T.accent,flexShrink:0}}/>}
-              </button>
-            );
-          })}
-        </div>
-        {/* Members toggle */}
-        <div style={{padding:"6px",borderTop:`1px solid ${T.border}`}}>
-          <button onClick={()=>setShowMems(s=>!s)}
-            style={{width:"100%",display:"flex",alignItems:"center",gap:7,padding:"7px 10px",borderRadius:7,
-              background:showMems?T.accentBg:"transparent",color:showMems?T.accentLt:T.textMd,
-              border:`1px solid ${showMems?T.accent+"33":"transparent"}`,
-              cursor:"pointer",fontFamily:"inherit",fontSize:12,justifyContent:"space-between"}}>
-            <span style={{display:"flex",alignItems:"center",gap:6}}><Users size={12}/>Membrii</span>
-            <span style={{fontSize:10,color:T.textDim,background:T.border,borderRadius:8,padding:"1px 5px"}}>{members.length}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main area */}
-      <div style={{flex:1,display:"flex",flexDirection:"column",minWidth:0}}>
-        {showMems?(
-          /* Members panel */
-          <div style={{flex:1,overflowY:"auto"}}>
-            {/* header */}
-            <div style={{padding:"11px 16px",borderBottom:`1px solid ${T.border}`,background:T.sidebar,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-              <div style={{display:"flex",alignItems:"center",gap:7}}>
-                <Users size={13} color={T.textMd}/>
-                <span style={{fontSize:13,fontWeight:700,color:T.text}}>Membrii proiectului</span>
-                <span style={{fontSize:10,color:T.textDim,background:T.border,borderRadius:10,padding:"1px 6px"}}>{members.length}</span>
-              </div>
-              <button onClick={()=>setShowNewMem(s=>!s)}
-                style={{display:"flex",alignItems:"center",gap:4,background:T.accentBg,border:`1px solid ${T.accent}44`,color:T.accentLt,borderRadius:6,padding:"5px 11px",cursor:"pointer",fontSize:11,fontWeight:600,fontFamily:"inherit"}}>
-                <UserPlus size={11}/>Adaugă
-              </button>
-            </div>
-            {showNewMem&&(
-              <div style={{padding:"12px 16px",borderBottom:`1px solid ${T.border}`,background:T.bg}}>
-                <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                  <input value={newMemName} onChange={e=>setNewMemName(e.target.value)} placeholder="Nume complet" style={{flex:1,minWidth:120,...inp,boxSizing:"border-box"}}/>
-                  <input type="email" value={newMemEmail} onChange={e=>setNewMemEmail(e.target.value)} placeholder="Email" style={{flex:2,minWidth:160,...inp,boxSizing:"border-box"}} onKeyDown={e=>e.key==="Enter"&&addMember()}/>
-                  <button onClick={addMember} style={{background:T.accent,border:"none",borderRadius:7,padding:"7px 14px",color:"#fff",fontWeight:600,cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>Adaugă</button>
-                  <button onClick={()=>setShowNewMem(false)} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:7,padding:"7px 9px",color:T.textDim,cursor:"pointer",display:"flex"}}><X size={13}/></button>
-                </div>
-                <div style={{fontSize:10,color:T.textDim,marginTop:5}}>Membrul va primi email când este @menționat în chat.</div>
-              </div>
-            )}
-            <div style={{padding:"8px"}}>
-              {members.map(m=>(
-                <div key={m.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:8,transition:"background .1s"}}
-                  onMouseEnter={e=>e.currentTarget.style.background=T.panelHov}
-                  onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
-                  <Avatar name={m.name} email={m.email} size={36}/>
-                  <div style={{flex:1}}>
-                    <div style={{fontSize:12,fontWeight:600,color:T.text}}>{m.name}</div>
-                    <div style={{fontSize:10,color:T.textDim}}>{m.email}</div>
-                  </div>
-                  <div style={{display:"flex",alignItems:"center",gap:6}}>
-                    {m.role==="owner"
-                      ? <Chip label="Owner" color={T.amber} T={T}/>
-                      : <>
-                          <select
-                            value={m.role||'member'}
-                            onChange={e=>{
-                              const updatedMems=members.map(mb=>mb.id===m.id?{...mb,role:e.target.value}:mb)
-                              setMembers(updatedMems)
-                              updateProject(ownerUid,project.id,{members:updatedMems})
-                            }}
-                            style={{background:T.bg,border:`1px solid ${T.border}`,borderRadius:5,color:T.textMd,fontSize:10,padding:'3px 5px',cursor:'pointer',fontFamily:'inherit'}}
-                          >
-                            <option value="member">Membru</option>
-                            <option value="editor">Editor</option>
-                            <option value="viewer">Vizualizare</option>
-                          </select>
-                          <button
-                            onClick={()=>{
-                              const updatedMems=members.filter(mb=>mb.id!==m.id)
-                              setMembers(updatedMems)
-                              updateProject(ownerUid,project.id,{members:updatedMems})
-                              showToast(`${m.name} eliminat din proiect`,T.red)
-                            }}
-                            title="Revocă acces"
-                            style={{background:'transparent',border:`1px solid ${T.red}44`,borderRadius:5,padding:'3px 6px',color:T.red,cursor:'pointer',display:'flex',alignItems:'center'}}
-                          >
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                          </button>
-                        </>
-                    }
-                  </div>
-                </div>
-              ))}
-              {approvedUsers.filter(u=>!members.some(m=>m.email===u.email)).length>0&&(
-                <div style={{marginTop:8,paddingTop:8,borderTop:`1px solid ${T.border}`}}>
-                  <div style={{fontSize:9,fontWeight:700,color:T.textDim,textTransform:'uppercase',letterSpacing:.8,padding:'0 12px 6px'}}>Utilizatori platformă (neadăugați)</div>
-                  {approvedUsers.filter(u=>!members.some(m=>m.email===u.email)).map(u=>(
-                    <div key={u.id} style={{display:'flex',alignItems:'center',gap:10,padding:'8px 12px',borderRadius:8}}
-                      onMouseEnter={e=>e.currentTarget.style.background=T.panelHov}
-                      onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                      <Avatar name={u.name||u.email} email={u.email} size={32}/>
-                      <div style={{flex:1}}>
-                        <div style={{fontSize:12,fontWeight:600,color:T.text}}>{u.name||u.email.split('@')[0]}</div>
-                        <div style={{fontSize:10,color:T.textDim}}>{u.email}</div>
-                      </div>
-                      <button onClick={()=>{
-                        const newMem={id:u.id||uid(),name:u.name||u.email.split('@')[0],email:u.email,role:'member'}
-                        const updatedMems=[...members,newMem]
-                        setMembers(updatedMems)
-                        updateProject(ownerUid,project.id,{members:updatedMems})
-                        showToast(`${newMem.name} adăugat în proiect`,T.green)
-                      }} style={{background:T.accentBg,border:`1px solid ${T.accent}44`,borderRadius:6,padding:'4px 10px',color:T.accent,fontSize:10,cursor:'pointer',fontFamily:'inherit',fontWeight:600,flexShrink:0}}>
-                        + Adaugă
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        ):(
-          <>
-            {/* Channel header */}
-            <div style={{padding:"10px 16px",borderBottom:`1px solid ${T.border}`,display:"flex",alignItems:"center",gap:8,background:T.sidebar,flexShrink:0}}>
-              <ChanIcon size={13} color={T.textMd}/>
-              <span style={{fontSize:13,fontWeight:700,color:T.text}}>{chanLabel}</span>
-              <span style={{fontSize:11,color:T.textDim,marginLeft:2}}>— {project.name}</span>
-              {/* Member avatars in header */}
-              <div style={{marginLeft:"auto",display:"flex",alignItems:"center"}}>
-                {members.slice(0,4).map((m,i)=>(
-                  <Avatar key={m.id} name={m.name} email={m.email} size={22}
-                    style={{marginLeft:i===0?0:-6,border:`2px solid ${T.sidebar}`,zIndex:4-i}}/>
-                ))}
-                {members.length>4&&<span style={{fontSize:10,color:T.textDim,marginLeft:4}}>+{members.length-4}</span>}
-              </div>
-            </div>
-
-            {/* Messages */}
-            <div style={{flex:1,overflowY:"auto",padding:"12px 16px"}}>
-              {messages.length===0&&(
-                <div style={{textAlign:"center",padding:"40px 0",color:T.textDim}}>
-                  <MessageSquare size={26} color={T.borderLt} style={{display:"block",margin:"0 auto 10px"}}/>
-                  <div style={{fontSize:13,marginBottom:3}}>Niciun mesaj în #{chanLabel}</div>
-                  <div style={{fontSize:11}}>Fii primul care scrie ceva</div>
-                </div>
-              )}
-              {messages.map(msg=>(
-                <MsgRow key={msg.id} msg={msg} members={members} currentUser={currentUser} deleteMsg={deleteMsg} T={T}/>
-              ))}
-              <div ref={bottomRef}/>
-            </div>
-
-            {/* Pending attachments */}
-            {pendingAtt.length>0&&(
-              <div style={{padding:"6px 16px",borderTop:`1px solid ${T.border}`,display:"flex",gap:6,flexWrap:"wrap",background:T.panelHov}}>
-                {pendingAtt.map(att=>(
-                  <div key={att.id} style={{display:"inline-flex",alignItems:"center",gap:5,background:T.bg,border:`1px solid ${T.border}`,borderRadius:6,padding:"4px 8px",fontSize:11,color:T.textMd}}>
-                    {att.external?<Link2 size={11}/>:<FileText size={11}/>}
-                    <span style={{maxWidth:120,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{att.name}</span>
-                    <button onClick={()=>setPendingAtt(a=>a.filter(x=>x.id!==att.id))} style={{background:"transparent",border:"none",color:T.textDim,cursor:"pointer",padding:0,display:"flex"}}><X size={11}/></button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Link form */}
-            {showLink&&(
-              <div style={{padding:"8px 16px",borderTop:`1px solid ${T.border}`,background:T.bg,display:"flex",gap:6,flexWrap:"wrap",alignItems:"flex-end"}}>
-                <div style={{flex:2,minWidth:180}}>
-                  <div style={{fontSize:9,color:T.textDim,marginBottom:3,textTransform:"uppercase",letterSpacing:.6}}>URL (Drive / Dropbox)</div>
-                  <input value={extUrl} onChange={e=>setExtUrl(e.target.value)} placeholder="https://drive.google.com/…" style={{...inp,width:"100%",boxSizing:"border-box"}}/>
-                </div>
-                <div style={{flex:1,minWidth:110}}>
-                  <div style={{fontSize:9,color:T.textDim,marginBottom:3,textTransform:"uppercase",letterSpacing:.6}}>Denumire</div>
-                  <input value={extName} onChange={e=>setExtName(e.target.value)} placeholder="Document…" style={{...inp,width:"100%",boxSizing:"border-box"}}/>
-                </div>
-                <button onClick={addExtLink} style={{background:T.accent,border:"none",borderRadius:7,padding:"7px 14px",color:"#fff",fontWeight:600,cursor:"pointer",fontSize:12,fontFamily:"inherit",flexShrink:0}}>Adaugă</button>
-                <button onClick={()=>setShowLink(false)} style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:7,padding:"7px 9px",color:T.textDim,cursor:"pointer",display:"flex",flexShrink:0}}><X size={13}/></button>
-              </div>
-            )}
-
-            {/* Input */}
-            <div style={{padding:"10px 16px",borderTop:`1px solid ${T.border}`,flexShrink:0,position:"relative"}}>
-              {/* @mention dropdown */}
-              {mentionQ!==null&&filteredMembers.length>0&&(
-                <div style={{position:"absolute",bottom:"100%",left:16,right:16,background:T.panel,border:`1px solid ${T.borderLt}`,borderRadius:9,padding:4,marginBottom:4,boxShadow:T.shadowLg,zIndex:50}}>
-                  <div style={{fontSize:9,fontWeight:700,color:T.textDim,textTransform:"uppercase",letterSpacing:.8,padding:"4px 8px 6px"}}>Menționează</div>
-                  {filteredMembers.map(m=>(
-                    <div key={m.id} onClick={()=>selectMention(m)}
-                      style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",borderRadius:7,cursor:"pointer"}}
-                      onMouseEnter={e=>e.currentTarget.style.background=T.panelHov}
-                      onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
-                      <Avatar name={m.name} email={m.email} size={24}/>
-                      <div>
-                        <div style={{fontSize:12,fontWeight:600,color:T.text}}>{m.name}</div>
-                        <div style={{fontSize:10,color:T.textDim}}>{m.email}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div style={{display:"flex",alignItems:"flex-end",gap:8,background:T.bg,border:`1px solid ${T.borderLt}`,borderRadius:9,padding:"8px 10px"}}>
-                {/* Action buttons */}
-                <div style={{display:"flex",gap:2,alignSelf:"flex-end",paddingBottom:1}}>
-                  <button onClick={()=>{ setPendingAtt(a=>[...a,{id:uid(),name:`Fisier_demo_${uid()}.pdf`,url:"#"}]); showToast("📎 Fișier atașat (demo)",T.textMd); }}
-                    title="Upload fișier" style={{background:"transparent",border:"none",color:T.textMd,cursor:"pointer",padding:"3px",borderRadius:5,display:"flex"}}>
-                    <Paperclip size={15}/>
-                  </button>
-                  <button onClick={()=>setShowLink(s=>!s)} title="Link Drive/Dropbox"
-                    style={{background:"transparent",border:"none",color:showLink?T.accent:T.textMd,cursor:"pointer",padding:"3px",borderRadius:5,display:"flex"}}>
-                    <Link2 size={15}/>
-                  </button>
-                  <button onClick={()=>{setText(t=>t+"@");setTimeout(()=>inputRef.current?.focus(),0);}} title="Menționează"
-                    style={{background:"transparent",border:"none",color:T.textMd,cursor:"pointer",padding:"3px",borderRadius:5,display:"flex"}}>
-                    <AtSign size={15}/>
-                  </button>
-                </div>
-                <textarea ref={inputRef} value={text} onChange={handleTextChange}
-                  onKeyDown={e=>{
-                    if(e.key==="Tab"&&mentionQ!==null&&filteredMembers.length>0){e.preventDefault();selectMention(filteredMembers[0]);return}
-                    if(e.key==="Enter"&&!e.shiftKey&&mentionQ===null){e.preventDefault();handleSend();}
-                  }}
-                  placeholder={`Scrie în #${chanLabel}… Enter trimite · @ menționează`}
-                  rows={1} style={{flex:1,background:"transparent",border:"none",color:T.text,fontSize:13,outline:"none",resize:"none",fontFamily:"inherit",lineHeight:1.5,maxHeight:100,overflowY:"auto"}}
-                  onInput={e=>{e.target.style.height="auto";e.target.style.height=e.target.scrollHeight+"px";}}/>
-                <button onClick={handleSend} disabled={!text.trim()&&!pendingAtt.length}
-                  style={{background:(text.trim()||pendingAtt.length)?T.accent:T.border,border:"none",borderRadius:7,padding:"6px 10px",color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",flexShrink:0,transition:"background .15s"}}>
-                  <Send size={14}/>
-                </button>
-              </div>
-              <div style={{fontSize:10,color:T.textDim,marginTop:4,paddingLeft:2}}>Enter = trimite · Shift+Enter = linie nouă · @ = menționează · notificare email automată</div>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-};
-
 /* ─── PHASES VIEW ────────────────────────────────────────────────────────────── */
 const PhasesView=({project,onUpdate,T})=>{
   const [openPh,setOpenPh]=useState(null);
@@ -1988,14 +1579,12 @@ export default function App(){
   const [myInvitations, setMyInvitations] = useState([])
   const [projMembers, setProjMembers] = useState([])
   const [showInviteModal, setShowInviteModal] = useState(false)
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteLoading, setInviteLoading] = useState(false)
   const [projMenuId, setProjMenuId] = useState(null)
   const [calMonth, setCalMonth] = useState(()=>new Date())
   const [notes, setNotes] = useState([])
   const [approvedUsers, setApprovedUsers] = useState([])
-  const [chatSeenProjects, setChatSeenProjects] = useState(new Set())
-  const [chatUnreadProjects, setChatUnreadProjects] = useState(new Set())
+  const [echipe, setEchipe] = useState({})
+  const [citit, setCitit] = useState({})
   const [expandedUser, setExpandedUser] = useState(null)
   const [autoOpenAviz, setAutoOpenAviz] = useState(null)
   const [adminUnlocked, setAdminUnlocked] = useState(false)
@@ -2084,12 +1673,7 @@ export default function App(){
     return unsub;
   },[user]);
 
-  useEffect(()=>{
-    if(tab==='chat'&&selId){
-      setChatSeenProjects(s=>new Set([...s,selId]))
-      setChatUnreadProjects(s=>{const n=new Set(s);n.delete(selId);return n;})
-    }
-  },[tab,selId])
+  useEffect(()=>{ if(!user) return; return listenEchipe(user.uid,setEchipe); },[user]);
 
   // Track browser online state and RTDB connection
   const [isOnline, setIsOnline] = useState(navigator.onLine)
@@ -2114,6 +1698,8 @@ export default function App(){
     if(!user) { setMyInvitations([]); return; }
     return listenMyInvitations(user.email, setMyInvitations);
   },[user]);
+
+  useEffect(()=>{ if(!user) return; return ascultaCitit(user.uid, setCitit); },[user]);
 
   // Project members (owner's UID is needed for collab projects)
   useEffect(()=>{
@@ -2177,13 +1763,15 @@ export default function App(){
 
   const allProjects=[...projects,...collabProjects];
   const sel=allProjects.find(p=>p.id===selId);
+  const chatUnreadProjects=new Set(user?allProjects.filter(p=>necitite(p,citit,user.uid)).map(p=>p.id):[]);
+  const ro=!!sel?._isCollab;
   const filt=allProjects.filter(p=>!search||p.name.toLowerCase().includes(search.toLowerCase())||(p.client||"").toLowerCase().includes(search.toLowerCase()));
   const alerts=allProjects.flatMap(p=>(p.phases||[]).filter(ph=>ph.status!=="approved"&&ph.status!=="rejected"&&diffD(TODAY,ph.endDate)>=0&&diffD(TODAY,ph.endDate)<=7).map(ph=>({projId:p.id,pn:p.name,ph:ph.name,d:diffD(TODAY,ph.endDate)})));
   const [showAlertMenu,setShowAlertMenu]=useState(false);
 
   const updPhase=(projId,phId,data)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     let newPhases=(proj.phases||[]).map(ph=>ph.phaseId!==phId?ph:{...ph,...data});
     const updPh=newPhases.find(p=>p.phaseId===phId);
     const cascadeEnd=data.endDate||(data.status==='approved'&&updPh?.endDate)||undefined;
@@ -2198,7 +1786,7 @@ export default function App(){
   };
   const updAviz=(projId,avId,data)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newAvize=(proj.avize||[]).map(av=>av.avizId!==avId?av:{...av,...data});
     const avDocEnd=(proj.phases||[]).find(p=>p.phaseId==='ph_av_doc')?.endDate;
     const newPhases=avDocEnd
@@ -2215,7 +1803,7 @@ export default function App(){
 
   const addAviz=(projId,newAviz)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newAvize=[...(proj.avize||[]),newAviz];
     const ownerUid=proj._isCollab?proj.ownerUid:user.uid;
     if(proj._isCollab) setCollabProjects(ps=>ps.map(p=>p.id!==projId?p:{...p,avize:newAvize}));
@@ -2224,7 +1812,7 @@ export default function App(){
   };
   const removeAviz=(projId,avizId)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newAvize=(proj.avize||[]).filter(av=>av.avizId!==avizId);
     const ownerUid=proj._isCollab?proj.ownerUid:user.uid;
     if(proj._isCollab) setCollabProjects(ps=>ps.map(p=>p.id!==projId?p:{...p,avize:newAvize}));
@@ -2234,7 +1822,7 @@ export default function App(){
 
   const updSpecialitate=(projId,specId,data)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newSpecs=(proj.specialitati||[]).map(s=>s.specId!==specId?s:{...s,...data});
     const ownerUid=proj._isCollab?proj.ownerUid:user.uid;
     if(proj._isCollab) setCollabProjects(ps=>ps.map(p=>p.id!==projId?p:{...p,specialitati:newSpecs}));
@@ -2243,7 +1831,7 @@ export default function App(){
   };
   const addSpecialitate=(projId,spec)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newSpecs=[...(proj.specialitati||[]),spec];
     const ownerUid=proj._isCollab?proj.ownerUid:user.uid;
     if(proj._isCollab) setCollabProjects(ps=>ps.map(p=>p.id!==projId?p:{...p,specialitati:newSpecs}));
@@ -2252,7 +1840,7 @@ export default function App(){
   };
   const removeSpecialitate=(projId,specId)=>{
     const proj=allProjects.find(p=>p.id===projId);
-    if(!proj||!user) return;
+    if(!proj||!user||proj._isCollab) return;
     const newSpecs=(proj.specialitati||[]).filter(s=>s.specId!==specId);
     const ownerUid=proj._isCollab?proj.ownerUid:user.uid;
     if(proj._isCollab) setCollabProjects(ps=>ps.map(p=>p.id!==projId?p:{...p,specialitati:newSpecs}));
@@ -2260,27 +1848,6 @@ export default function App(){
     updateProject(ownerUid,projId,{specialitati:newSpecs}).catch(()=>showToast('Eroare salvare specialitate',T.red));
   };
 
-  const handleInvite=async()=>{
-    if(!inviteEmail.trim()||!sel||!user) return;
-    setInviteLoading(true);
-    const email=inviteEmail.trim().toLowerCase();
-    try{
-      await inviteToProject(user.uid,sel.id,sel.name,user.email,email);
-      sendInvitationEmail({
-        toEmail:email,
-        inviterName:user.displayName||user.email.split('@')[0],
-        inviterEmail:user.email,
-        projectName:sel.name
-      });
-      showToast(`Invitație trimisă către ${email}`,T.green);
-      setInviteEmail('');
-      setShowInviteModal(false);
-    }catch(e){
-      console.error('invite error:',e);
-      showToast(`Eroare: ${e.code==='PERMISSION_DENIED'?'Actualizează regulile RTDB (vezi instrucțiuni)':e.message||'necunoscut'}`,T.red);
-    }
-    setInviteLoading(false);
-  };
 
   const handleNewProject=async()=>{
     if(!newProjName.trim()||!user) return;
@@ -2652,7 +2219,7 @@ export default function App(){
                     </div>
                     <span style={{fontSize:10,fontWeight:700,color:ov?T.red:pc===100?T.green:T.textDim,flexShrink:0}}>{pc}%</span>
                     <button onClick={e=>{e.stopPropagation();setProjMenuId(projMenuId===p.id?null:p.id);}}
-                      style={{background:'transparent',border:'none',color:T.textDim,cursor:'pointer',padding:2,display:'flex',alignItems:'center',flexShrink:0,borderRadius:4,opacity:.6}}
+                      style={{visibility:p._isCollab?'hidden':'visible',background:'transparent',border:'none',color:T.textDim,cursor:'pointer',padding:2,display:'flex',alignItems:'center',flexShrink:0,borderRadius:4,opacity:.6}}
                       onMouseEnter={e=>e.currentTarget.style.opacity='1'} onMouseLeave={e=>e.currentTarget.style.opacity='.6'}>
                       <MoreVertical size={13}/>
                     </button>
@@ -2906,13 +2473,13 @@ export default function App(){
                       {!sel._isCollab&&(
                         <button onClick={()=>setShowInviteModal(true)}
                           style={{display:'inline-flex',alignItems:'center',gap:4,background:'transparent',border:`1px solid ${T.borderLt}`,borderRadius:5,padding:'2px 8px',color:T.textMd,cursor:'pointer',fontSize:10,fontFamily:'inherit'}}>
-                          <UserPlus size={10}/>Invită coleg
+                          <UserPlus size={10}/>Echipa
                         </button>
                       )}
                     </div>
                   </div>
                   <div style={{display:"flex",background:T.sidebar,borderRadius:8,padding:3,border:`1px solid ${T.border}`,gap:2}}>
-                    {TABS.map(t=>(
+                    {TABS.filter(t=>!ro||!['documente','contract'].includes(t.id)).map(t=>(
                       <button key={t.id} onClick={()=>t.locked?requirePin(()=>switchTab(t.id),`Tabul "${t.label}" este protejat.`):switchTab(t.id)}
                         style={{display:"flex",alignItems:"center",gap:5,background:tab===t.id?T.panel:"transparent",border:`1px solid ${tab===t.id?T.border:"transparent"}`,borderRadius:6,padding:"5px 11px",color:tab===t.id?T.text:T.textDim,cursor:"pointer",fontSize:11,fontWeight:tab===t.id?600:400,fontFamily:"inherit",transition:"all .12s"}}>
                         {t.locked&&!adminUnlocked?<Lock size={11}/>:<t.I size={12}/>}{t.label}
@@ -2926,9 +2493,10 @@ export default function App(){
                 </div>
               </div>
 
-              {tab==="faze"&&<PhasesView project={sel} onUpdate={(phId,data)=>updPhase(sel.id,phId,data)} T={T}/>}
-              {tab==="avize"&&<AvizeView project={sel} onUpdate={(avId,data)=>updAviz(sel.id,avId,data)} onAddAviz={(av)=>addAviz(sel.id,av)} onRemoveAviz={(avId)=>removeAviz(sel.id,avId)} T={T} autoOpenAviz={autoOpenAviz}/>}
-              {tab==="specialitati"&&<SpecialitatiView project={sel} onUpdate={(specId,data)=>updSpecialitate(sel.id,specId,data)} onAdd={(spec)=>addSpecialitate(sel.id,spec)} onRemove={(specId)=>removeSpecialitate(sel.id,specId)} T={T}/>}
+              {ro&&["faze","avize","specialitati"].includes(tab)&&<div style={{fontSize:13,color:T.textMd,marginBottom:10}}>Doar vizualizare. Modificările le face titularul proiectului.</div>}
+              {tab==="faze"&&<fieldset disabled={ro} style={{border:0,margin:0,padding:0,minWidth:0}}><PhasesView project={sel} onUpdate={(phId,data)=>updPhase(sel.id,phId,data)} T={T}/></fieldset>}
+              {tab==="avize"&&<fieldset disabled={ro} style={{border:0,margin:0,padding:0,minWidth:0}}><AvizeView project={sel} onUpdate={(avId,data)=>updAviz(sel.id,avId,data)} onAddAviz={(av)=>addAviz(sel.id,av)} onRemoveAviz={(avId)=>removeAviz(sel.id,avId)} T={T} autoOpenAviz={autoOpenAviz}/></fieldset>}
+              {tab==="specialitati"&&<fieldset disabled={ro} style={{border:0,margin:0,padding:0,minWidth:0}}><SpecialitatiView project={sel} onUpdate={(specId,data)=>updSpecialitate(sel.id,specId,data)} onAdd={(spec)=>addSpecialitate(sel.id,spec)} onRemove={(specId)=>removeSpecialitate(sel.id,specId)} T={T}/></fieldset>}
               {tab==="gantt"&&(
                 <div style={{background:T.panel,borderRadius:10,padding:20,border:`1px solid ${T.border}`}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:16}}>
@@ -2986,8 +2554,8 @@ export default function App(){
                   </div>
                 </div>
               )}
-              {tab==="documente"&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
-              {tab==="chat"&&<Chat project={sel} T={T} currentUser={CURRENT_USER} showToast={showToast} approvedUsers={approvedUsers} ownerUid={sel._isCollab?sel.ownerUid:user.uid} onNewMsg={()=>setChatUnreadProjects(s=>new Set([...s,sel.id]))}/>}
+              {tab==="documente"&&!ro&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
+              {tab==="chat"&&<div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:"hidden"}}><ChatProiect key={sel.id} project={sel} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 270px))" onMesajNou={playMsgBeep}/></div>}
               {tab==="contract"&&(sel._isCollab
                 ? <div style={{padding:16,color:T.textMd}}>Contractul e vizibil doar titularului proiectului.</div>
                 : !adminUnlocked
@@ -3139,47 +2707,10 @@ export default function App(){
 
       {/* Modal invitare colaborator */}
       {showInviteModal&&sel&&(
-        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:200}} onClick={()=>{setShowInviteModal(false);setInviteEmail('');}}>
-          <div style={{background:T.panel,border:`1px solid ${T.borderLt}`,borderRadius:14,padding:28,width:400,boxShadow:T.shadowLg}} onClick={e=>e.stopPropagation()}>
-            <div style={{fontSize:15,fontWeight:700,color:T.text,marginBottom:6}}>Invită colaborator</div>
-            <div style={{fontSize:12,color:T.textDim,marginBottom:18}}>
-              Proiect: <strong style={{color:T.text}}>{sel.name}</strong>
-            </div>
-            {/* existing members */}
-            {projMembers.length>0&&(
-              <div style={{marginBottom:16,padding:'10px 12px',background:T.bg,borderRadius:8,border:`1px solid ${T.border}`}}>
-                <div style={{fontSize:10,fontWeight:600,color:T.textDim,textTransform:'uppercase',letterSpacing:.7,marginBottom:8}}>Membri actuali</div>
-                {projMembers.map(m=>(
-                  <div key={m.uid} style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
-                    <Avatar name={m.name||m.email} email={m.email||''} size={24}/>
-                    <div style={{flex:1}}>
-                      <div style={{fontSize:12,color:T.text,fontWeight:500}}>{m.name||m.email}</div>
-                      <div style={{fontSize:10,color:T.textDim}}>{m.email}</div>
-                    </div>
-                    <span style={{fontSize:10,color:T.textMd,background:T.panel,border:`1px solid ${T.border}`,borderRadius:4,padding:'2px 6px'}}>Editor</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div style={{marginBottom:6,fontSize:10,color:T.textDim,textTransform:'uppercase',letterSpacing:.7}}>Email coleg nou</div>
-            <input
-              value={inviteEmail}
-              onChange={e=>setInviteEmail(e.target.value)}
-              onKeyDown={e=>e.key==='Enter'&&!inviteLoading&&inviteEmail.trim()&&handleInvite()}
-              placeholder="coleg@studiokolectiv.ro"
-              style={{width:'100%',background:T.bg,border:`1px solid ${T.borderLt}`,borderRadius:8,padding:'9px 12px',color:T.text,fontSize:13,outline:'none',fontFamily:'inherit',marginBottom:16,boxSizing:'border-box'}}
-              autoFocus
-            />
-            <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
-              <button onClick={()=>{setShowInviteModal(false);setInviteEmail('');}}
-                style={{background:'transparent',border:`1px solid ${T.border}`,borderRadius:7,padding:'7px 16px',color:T.textMd,cursor:'pointer',fontSize:12,fontFamily:'inherit'}}>
-                Anulează
-              </button>
-              <button onClick={handleInvite} disabled={!inviteEmail.trim()||inviteLoading}
-                style={{background:T.accent,border:'none',borderRadius:7,padding:'7px 18px',color:'#fff',fontWeight:600,cursor:'pointer',fontSize:12,fontFamily:'inherit',opacity:!inviteEmail.trim()||inviteLoading?0.5:1}}>
-                {inviteLoading?'Se trimite…':'Trimite invitație'}
-              </button>
-            </div>
+        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:200,padding:16}} onClick={()=>setShowInviteModal(false)}>
+          <div role="dialog" aria-label="Echipa proiectului" style={{background:T.panel,border:`1px solid ${T.borderLt}`,borderRadius:14,padding:24,width:'100%',maxWidth:480,maxHeight:'88vh',overflowY:'auto',boxShadow:T.shadowLg}} onClick={e=>e.stopPropagation()}>
+            <div style={{display:'flex',alignItems:'center',marginBottom:10}}><div style={{flex:1,fontSize:17,fontWeight:700,color:T.text}}>Echipa: {sel.name}</div><button aria-label="Închide" onClick={()=>setShowInviteModal(false)} style={{background:'none',border:'none',cursor:'pointer',color:T.textMd,padding:8}}><X size={18}/></button></div>
+            <Echipa project={sel} user={user} T={T} toast={m=>showToast(m,T.green)}/>
           </div>
         </div>
       )}
@@ -3234,10 +2765,7 @@ export default function App(){
                     const isMe = user&&u.email===user.email
                     const isExpanded = expandedUser===u.id
                     // Check membership in each project: project.members[] or projMembers
-                    const userProjects = myProjects.map(p=>{
-                      const mem = (p.members||[]).find(m=>m.email===u.email)
-                      return mem?{...p,memberRole:mem.role}:null
-                    }).filter(Boolean)
+                    const userProjects = myProjects.filter(p=>Object.values(echipe[p.id]||{}).some(m=>m.email===u.email))
                     return(
                       <div key={u.id} style={{borderBottom:i<approvedUsers.length-1?`1px solid ${T.border}`:"none"}}>
                         {/* User row */}
@@ -3259,7 +2787,7 @@ export default function App(){
                           </div>
                           <ChevronDown size={13} color={T.textDim} style={{transform:isExpanded?'rotate(180deg)':'none',transition:'transform .15s',flexShrink:0}}/>
                           {!isMe&&(
-                            <button onClick={e=>{e.stopPropagation();if(!window.confirm(`Revocare acces pentru ${u.email}?`))return;revokeAccess(u.email).then(()=>showToast(`Acces revocat: ${u.email}`,T.red));}}
+                            <button onClick={e=>{e.stopPropagation();if(!window.confirm(`Revocare acces pentru ${u.email}?`))return;scoateDinToate(user.uid,u.email).then(()=>revokeAccess(u.email)).then(()=>showToast(`Acces revocat: ${u.email}`,T.red),()=>showToast('Accesul nu s-a putut revoca',T.red));}}
                               style={{background:"transparent",border:`1px solid ${T.border}`,borderRadius:6,padding:"5px 12px",color:T.textMd,fontSize:11,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",gap:5,flexShrink:0}}>
                               <X size={11}/>Revocă
                             </button>
@@ -3270,48 +2798,7 @@ export default function App(){
                         {isExpanded&&(
                           <div style={{background:T.bg,borderTop:`1px solid ${T.border}`,padding:'12px 16px'}}>
                             <div style={{fontSize:10,fontWeight:700,color:T.textDim,textTransform:'uppercase',letterSpacing:.7,marginBottom:10}}>Acces proiecte</div>
-                            {myProjects.length===0&&<div style={{fontSize:11,color:T.textDim}}>Nu există proiecte proprii.</div>}
-                            {myProjects.map(p=>{
-                              const mem=(p.members||[]).find(m=>m.email===u.email)
-                              const hasMem = !!mem
-                              const role = mem?.role||'viewer'
-                              const toggleAccess=()=>{
-                                let newMems
-                                if(hasMem) newMems=(p.members||[]).filter(m=>m.email!==u.email)
-                                else newMems=[...(p.members||[]),{id:uid(),name:u.name||u.email.split('@')[0],email:u.email,role:'editor'}]
-                                updateProject(user.uid,p.id,{members:newMems})
-                                setProjects(ps=>ps.map(x=>x.id!==p.id?x:{...x,members:newMems}))
-                                showToast(hasMem?`${u.email} eliminat din ${p.name}`:`${u.email} adăugat în ${p.name}`,hasMem?T.red:T.green)
-                              }
-                              const changeRole=(newRole)=>{
-                                const newMems=(p.members||[]).map(m=>m.email===u.email?{...m,role:newRole}:m)
-                                updateProject(user.uid,p.id,{members:newMems})
-                                setProjects(ps=>ps.map(x=>x.id!==p.id?x:{...x,members:newMems}))
-                              }
-                              const tc=projTypeColor(p.type)
-                              return(
-                                <div key={p.id} style={{display:'flex',alignItems:'center',gap:10,padding:'7px 10px',borderRadius:8,marginBottom:4,background:hasMem?`${T.green}08`:T.panel,border:`1px solid ${hasMem?T.green+'33':T.border}`}}>
-                                  <div style={{width:7,height:7,borderRadius:'50%',background:tc,flexShrink:0}}/>
-                                  <div style={{flex:1,minWidth:0}}>
-                                    <div style={{fontSize:12,fontWeight:600,color:T.text,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</div>
-                                    {p.client&&<div style={{fontSize:10,color:T.textDim}}>{p.client}</div>}
-                                  </div>
-                                  {hasMem&&(
-                                    <select value={role} onChange={e=>changeRole(e.target.value)}
-                                      style={{background:T.panel,border:`1px solid ${T.border}`,borderRadius:5,padding:'3px 7px',color:T.textMd,fontSize:10,outline:'none',fontFamily:'inherit',cursor:'pointer'}}>
-                                      <option value="owner">Owner</option>
-                                      <option value="editor">Editor</option>
-                                      <option value="viewer">Viewer</option>
-                                      <option value="member">Membru</option>
-                                    </select>
-                                  )}
-                                  <button onClick={toggleAccess}
-                                    style={{background:hasMem?T.redBg:T.greenBg,border:`1px solid ${hasMem?T.red:T.green}44`,borderRadius:6,padding:'4px 10px',color:hasMem?T.red:T.green,fontSize:10,cursor:'pointer',fontFamily:'inherit',fontWeight:600,flexShrink:0}}>
-                                    {hasMem?'Elimină':'Acordă acces'}
-                                  </button>
-                                </div>
-                              )
-                            })}
+                            <AccesProiecte email={u.email} projects={myProjects} echipe={echipe} user={user} T={T} toast={m=>showToast(m,T.green)}/>
                           </div>
                         )}
                       </div>

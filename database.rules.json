@@ -5,7 +5,48 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid"
+        ".write": "auth != null && auth.uid == $uid",
+        "projects": {
+          "$pid": {
+            "name": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "client": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "location": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "type": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "startDate": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "createdAt": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "phases": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "avize": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "specialitati": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()"
+            },
+            "channels": {
+              ".read": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists()",
+              "$ch": {
+                "messages": {
+                  "$mid": {
+                    ".write": "auth != null && root.child('projectMembers').child($uid).child($pid).child(auth.uid).exists() && ((!data.exists() && newData.child('uid').val() == auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 5000 && newData.child('createdAt').isNumber()) || (!newData.exists() && data.child('uid').val() == auth.uid))"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "settings": {
