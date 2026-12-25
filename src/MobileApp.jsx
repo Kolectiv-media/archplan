@@ -5,7 +5,7 @@ import {
   Send, Check, X, ChevronRight, LogOut, Sun, Moon, Monitor,
   CheckCircle, Clock, Circle, AlertCircle, FileText, Trash2,
   UserPlus, Users, Bell, CalendarDays, Share2, BarChart2,
-  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal
+  Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet
 } from 'lucide-react'
 import { useAuth } from './hooks/useAuth.jsx'
 import { useTheme } from './hooks/useTheme.jsx'
@@ -22,6 +22,10 @@ import {
   inviteToProject
 } from './lib/db.js'
 import { sendMentionEmail } from './lib/emailService.js'
+
+import PinGate from './components/PinGate.jsx'
+import Contract, { Financiar } from './components/Contract.jsx'
+import TimelineMobil from './components/TimelineMobil.jsx'
 
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
@@ -421,7 +425,7 @@ function NewProjectSheet({ T, onClose, onSave }) {
                   color: form.type === t.id ? t.color : T.textMd, fontSize: 11, fontWeight: 600,
                   cursor: 'pointer', fontFamily: 'inherit'
                 }}
-              >{t.label}</button>
+              >{t.cod && !deschis && <Lock size={12} style={{ marginRight: 4, verticalAlign: -1 }} />}{t.label}</button>
             ))}
           </div>
         </div>
@@ -946,8 +950,10 @@ function ChatTab({ project, ownerUid, user, T, toast }) {
 }
 
 // ── ProjectDetail ─────────────────────────────────────────────────────────────
-function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
-  const [tab, setTab] = useState('faze')
+const CULORI_FAZE = { CU: '#d29922', Avize: '#58a6ff', PT: '#bc8cff', AC: '#3fb950' }
+
+function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cereCod, tabInit }) {
+  const [tab, setTab] = useState(tabInit || 'faze')
   const [menuOpen, setMenuOpen] = useState(false)
 
   const ownerUid = project._isCollab ? project.ownerUid : user.uid
@@ -959,7 +965,9 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
     { id: 'avize', label: 'Avize' },
     { id: 'specialitati', label: 'Specialități' },
     { id: 'documente', label: 'Documente' },
+    { id: 'timeline', label: 'Timeline' },
     { id: 'chat', label: 'Chat' },
+    ...(project._isCollab ? [] : [{ id: 'contract', label: 'Contract', cod: true }]),
   ]
 
   return (
@@ -1013,7 +1021,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
           {TABS.map(t => (
             <button
               key={t.id}
-              onClick={() => setTab(t.id)}
+              onClick={e => { const el = e.currentTarget, f = () => { setTab(t.id); el.scrollIntoView({ inline: 'center', block: 'nearest' }) }; t.cod ? cereCod(f) : f() }}
               style={{
                 padding: '10px 14px', background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.id ? T.accent : 'transparent'}`,
                 color: tab === t.id ? T.accent : T.textMd, fontWeight: tab === t.id ? 700 : 400,
@@ -1030,11 +1038,22 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare }) {
         {tab === 'avize' && <AvizeTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
         {tab === 'specialitati' && <SpecialitatiTab project={project} ownerUid={ownerUid} T={T} toast={toast} />}
         {tab === 'documente' && <Suspense fallback={<div style={{ padding: 16, color: T.textMd }}>Se încarcă…</div>}><Documente key={project.id} project={project} onSave={d => updateProject(ownerUid, project.id, { documente: d })} T={T} /></Suspense>}
+        {tab === 'timeline' && <TimelineMobil phases={phases} azi={localDate()} culori={CULORI_FAZE} T={T} />}
+        {tab === 'contract' && (deschis
+          ? <Contract key={project.id} project={project} onSave={d => updateProject(user.uid, project.id, d)} T={T} />
+          : <Blocat T={T} onClick={() => cereCod(() => {})} />)}
         {tab === 'chat' && <ChatTab project={project} ownerUid={ownerUid} user={user} T={T} toast={toast} />}
       </div>
     </div>
   )
 }
+
+const Blocat = ({ T, onClick }) => (
+  <div style={{ padding: 24, textAlign: 'center', color: T.textMd, fontSize: 14 }}>
+    <p style={{ margin: '0 0 14px' }}>Datele financiare sunt protejate cu un cod.</p>
+    <button onClick={onClick} style={{ minHeight: 44, padding: '8px 20px', background: T.accent, border: 'none', borderRadius: 8, color: '#fff', fontSize: 15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Deschide</button>
+  </div>
+)
 
 // ── TodayScreen ───────────────────────────────────────────────────────────────
 function TodayScreen({ projects, collabProjects, T, onSelectProject }) {
@@ -1443,7 +1462,7 @@ function InviteSheet({ project, user, T, toast, onClose }) {
 }
 
 // ── ProfileScreen ─────────────────────────────────────────────────────────────
-function ProfileScreen({ user, projects, collabProjects, pendingRequests, approvedUsers, T, mode, setMode, logout, toast, onApprove, onReject }) {
+function ProfileScreen({ user, projects, collabProjects, pendingRequests, approvedUsers, T, mode, setMode, logout, toast, onApprove, onReject, onSchimbaCod }) {
   const allProjects = [...projects, ...collabProjects]
   const avizeObtained = allProjects.reduce((n, p) => n + (Array.isArray(p.avize) ? p.avize.filter(a => a.status === 'approved' || a.status === 'picked_up').length : 0), 0)
   const activeProjects = projects.filter(p => {
@@ -1554,6 +1573,10 @@ function ProfileScreen({ user, projects, collabProjects, pendingRequests, approv
 
       {/* Logout */}
       <div style={{ margin: '0 16px' }}>
+        <button onClick={onSchimbaCod} style={{ width: '100%', minHeight: 46, marginBottom: 10, background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text, fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit' }}>
+          <Lock size={16} />
+          Codul pentru Contract și Financiar
+        </button>
         <button
           onClick={logout}
           style={{
@@ -1619,6 +1642,19 @@ export default function MobileApp() {
   const [inviteProject, setInviteProject] = useState(null)
   const [shareConfigProject, setShareConfigProject] = useState(null)
   const [kbOpen, setKbOpen] = useState(false)
+  const [tabInit, setTabInit] = useState(null)
+
+  // Zona financiară: se încuie singură după 2 minute în fundal
+  const [deschis, setDeschis] = useState(false)
+  const [cod, setCod] = useState(null)             // { mod, apoi }
+  const cereCod = apoi => deschis ? apoi() : setCod({ mod: 'intra', apoi })
+  useEffect(() => {
+    let t = 0
+    const g = () => { if (document.hidden) t = Date.now(); else if (t && Date.now() - t > 120000) setDeschis(false) }
+    document.addEventListener('visibilitychange', g)
+    return () => document.removeEventListener('visibilitychange', g)
+  }, [])
+  useEffect(() => { setDeschis(false); setCod(null) }, [user?.uid])
 
   const toast = useCallback((msg, ms = 3500) => {
     setToastMsg(msg)
@@ -1745,7 +1781,8 @@ export default function MobileApp() {
   }
 
   // ── Navigate to project ────────────────────────────────────────────────────
-  const handleSelectProject = (p) => {
+  const handleSelectProject = (p, t) => {
+    setTabInit(typeof t === 'string' ? t : null)
     setSelProjId(p.id)
     setView('project')
   }
@@ -1792,6 +1829,7 @@ export default function MobileApp() {
   const TABS = [
     { id: 'projects', label: 'Proiecte', Icon: Layers },
     { id: 'today', label: 'Azi', Icon: CalendarDays },
+    { id: 'financiar', label: 'Financiar', Icon: Wallet },
     { id: 'profile', label: 'Profil', Icon: User },
   ]
 
@@ -1806,6 +1844,7 @@ export default function MobileApp() {
     }}>
       {/* Toast */}
       {toastMsg && <Toast msg={toastMsg} T={T} />}
+      {cod && <PinGate user={user} T={T} mod={cod.mod} onCancel={() => setCod(null)} onSuccess={() => { setCod(null); if (cod.mod === 'schimba') toast('Cod salvat'); else { setDeschis(true); cod.apoi() } }} />}
 
       {/* Main content area */}
       <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -1841,6 +1880,9 @@ export default function MobileApp() {
               toast={toast}
               onBack={() => { setView('projects'); setSelProjId(null) }}
               onShare={(p) => setShareConfigProject(p)}
+              deschis={deschis}
+              cereCod={cereCod}
+              tabInit={tabInit}
             />
           ) : view === 'projects' ? (
             <ProjectList
@@ -1859,6 +1901,10 @@ export default function MobileApp() {
             />
           ) : view === 'today' ? (
             <TodayScreen projects={projects} collabProjects={collabProjects} T={T} onSelectProject={handleSelectProject} />
+          ) : view === 'financiar' ? (
+            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+              {deschis ? <Financiar projects={projects} T={T} onSelect={p => handleSelectProject(p, 'contract')} /> : <Blocat T={T} onClick={() => cereCod(() => {})} />}
+            </div>
           ) : view === 'profile' ? (
             <ProfileScreen
               user={user}
@@ -1873,6 +1919,7 @@ export default function MobileApp() {
               toast={toast}
               onApprove={handleApprove}
               onReject={handleReject}
+              onSchimbaCod={() => setCod({ mod: 'schimba' })}
             />
           ) : null}
         </div>

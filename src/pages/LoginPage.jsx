@@ -6,8 +6,24 @@ import { useTheme } from '../hooks/useTheme.jsx'
 import { COMPANY }  from '../lib/constants.js'
 import { LogIn, UserPlus, Chrome, AlertCircle } from 'lucide-react'
 
+const MESAJE = {
+  'auth/invalid-credential': 'Email sau parolă greșită',
+  'auth/wrong-password': 'Email sau parolă greșită',
+  'auth/user-not-found': 'Email sau parolă greșită',
+  'auth/invalid-email': 'Adresa de email nu e corectă',
+  'auth/missing-email': 'Scrie adresa de email',
+  'auth/missing-password': 'Scrie parola',
+  'auth/too-many-requests': 'Prea multe încercări. Așteaptă câteva minute',
+  'auth/network-request-failed': 'Nu există conexiune la internet',
+  'auth/popup-blocked': 'Browserul a blocat fereastra Google. Permite ferestrele noi și încearcă din nou',
+  'auth/popup-closed-by-user': 'Autentificarea Google a fost închisă',
+  'auth/unauthorized-domain': 'Google nu este activat pentru această adresă. Intră cu email și parolă',
+  'auth/email-already-in-use': 'Există deja un cont cu acest email',
+  'auth/weak-password': 'Parola trebuie să aibă cel puțin 6 caractere',
+}
+
 export default function LoginPage({ T: propT }) {
-  const { loginGoogle, loginEmail, registerEmail } = useAuth()
+  const { loginGoogle, loginEmail, registerEmail, resetPassword } = useAuth()
   const themeCtx = useTheme()
   const T = themeCtx?.T ?? propT ?? { bg:'#0d0f12', sidebar:'#111318', panel:'#161b22', panelHov:'#1c2230', border:'#21262d', borderLt:'#30363d', text:'#e6edf3', textMd:'#8b949e', textDim:'#484f58', accent:'#58a6ff', accentBg:'#58a6ff14', accentLt:'#79c0ff', green:'#3fb950', greenBg:'#3fb95014', amber:'#d29922', amberBg:'#d2992214', red:'#f85149', redBg:'#f8514914', blue:'#58a6ff', purple:'#bc8cff', shadow:'0 8px 32px rgba(0,0,0,.55)', shadowLg:'0 24px 64px rgba(0,0,0,.75)' }
   const [tab,    setTab]    = useState('login')
@@ -15,18 +31,24 @@ export default function LoginPage({ T: propT }) {
   const [pass,   setPass]   = useState('')
   const [name,   setName]   = useState('')
   const [err,    setErr]    = useState('')
+  const [info,   setInfo]   = useState('')
   const [loading,setLoading]= useState(false)
 
   const handle = async (fn) => {
-    setErr(''); setLoading(true)
+    setErr(''); setInfo(''); setLoading(true)
     try { await fn() }
-    catch (e) { setErr(e.message) }
+    catch (e) { setErr(MESAJE[e.code] || e.message) }
     finally { setLoading(false) }
+  }
+
+  const uitat = () => {
+    if (!email.trim()) { setInfo(''); return setErr('Scrie întâi adresa de email, apoi apasă din nou') }
+    handle(async () => { await resetPassword(email.trim()); setInfo(`Dacă există un cont pentru ${email.trim()}, primești un email cu linkul pentru parola nouă. Verifică și în Spam.`) })
   }
 
   const inp = {
     width:'100%', background:T.bg, border:`1px solid ${T.borderLt}`,
-    borderRadius:8, padding:'9px 12px', color:T.text, fontSize:13,
+    borderRadius:8, padding:'9px 12px', color:T.text, fontSize:16,
     outline:'none', transition:'border-color .15s', fontFamily:'inherit',
     boxSizing:'border-box',
   }
@@ -102,6 +124,8 @@ export default function LoginPage({ T: propT }) {
                 onKeyDown={e=>{ if(e.key==='Enter') tab==='login'?handle(()=>loginEmail(email,pass)):handle(()=>registerEmail(email,pass,name)) }}/>
             </div>
 
+            {tab==='login'&&<button type="button" onClick={uitat} disabled={loading} style={{display:'block',background:'none',border:'none',padding:'0 0 0 2px',minHeight:40,marginTop:-14,marginBottom:6,color:T.accent,fontSize:13,cursor:'pointer',fontFamily:'inherit'}}>Am uitat parola</button>}
+            {info&&<div role="status" style={{background:T.greenBg,border:`1px solid ${T.green}44`,borderRadius:8,padding:'9px 12px',fontSize:13,lineHeight:1.45,color:T.text,marginBottom:14,overflowWrap:'anywhere'}}>{info}</div>}
             {err&&(
               <div style={{display:'flex',alignItems:'center',gap:8,background:T.redBg,border:`1px solid ${T.red}44`,borderRadius:8,padding:'9px 12px',fontSize:12,color:T.red,marginBottom:14}}>
                 <AlertCircle size={14}/>{err}

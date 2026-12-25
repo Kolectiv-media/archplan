@@ -2,7 +2,7 @@ import React from 'react'
 import { createContext, useContext, useState, useEffect } from 'react'
 import {
   onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, signOut, updateProfile
+  createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail
 } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase.js'
 import { getUserProfile, saveUserProfile } from '../lib/db.js'
@@ -39,6 +39,8 @@ export function AuthProvider({ children }) {
     return cred
   }
 
+  const resetPassword = email => { auth.languageCode = 'ro'; return sendPasswordResetEmail(auth, email) }
+
   const logout = () => signOut(auth)
 
   const updateMyProfile = async (data) => {
@@ -48,7 +50,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, loginGoogle, loginEmail, registerEmail, logout, updateMyProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, loginGoogle, loginEmail, registerEmail, resetPassword, logout, updateMyProfile }}>
       {children}
     </AuthContext.Provider>
   )

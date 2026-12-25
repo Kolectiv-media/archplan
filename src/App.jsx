@@ -14,6 +14,9 @@ import LoginPage from './pages/LoginPage.jsx'
 import { listenProjects, updateProject, createProject, listenMessages, sendMessage as dbSendMsg, deleteMessage as dbDeleteMsg, deleteProject, checkAccess, initAccessControl, requestAccess, approveAccess, rejectAccess, revokeAccess, listenPendingRequests, listenApprovedUsers, getSharedProject, listenSharedProject, decodeShareToken, encodeShareToken, publishClientView, clientToken, isSlugToken, listenNotes, createNote, deleteNote, listenConnected, inviteToProject, listenMyInvitations, acceptInvitation, declineInvitation, listenProjectMembers, removeProjectMember, listenCollabProjects } from './lib/db.js'
 import { sendMentionEmail, sendAccessRequestEmail, sendInvitationEmail } from './lib/emailService.js'
 
+import PinGate from './components/PinGate.jsx'
+import Contract, { Financiar } from './components/Contract.jsx'
+
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 /* ─── THEME ─────────────────────────────────────────────────────────────────── */
@@ -1435,194 +1438,6 @@ const TABS=[
   {id:"contract",    label:"Contract",     I:FileText,    locked:true},
 ];
 const PROTECTED_NAV=['financiar'];
-const ADMIN_PIN_KEY='archplan_admin_pin';
-const getStoredPin=()=>localStorage.getItem(ADMIN_PIN_KEY)||'1234';
-
-/* ─── PIN MODAL ──────────────────────────────────────────────────────────────── */
-const PinModal=({T,onSuccess,onCancel,hint})=>{
-  const [val,setVal]=useState('');
-  const [err,setErr]=useState(false);
-  const check=()=>{
-    if(val===getStoredPin()){setErr(false);onSuccess();}
-    else{setErr(true);setVal('');}
-  };
-  return(
-    <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.6)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:300}} onClick={onCancel}>
-      <div style={{background:T.panel,border:`1px solid ${T.borderLt}`,borderRadius:14,padding:28,width:300,boxShadow:T.shadowLg}} onClick={e=>e.stopPropagation()}>
-        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
-          <Lock size={15} color={T.amber}/><span style={{fontSize:15,fontWeight:700,color:T.text}}>Zonă restricționată</span>
-        </div>
-        <div style={{fontSize:12,color:T.textDim,marginBottom:18}}>{hint||'Introduceți PIN-ul pentru a accesa.'}</div>
-        <input autoFocus type="password" maxLength={8} value={val}
-          onChange={e=>{setVal(e.target.value);setErr(false);}}
-          onKeyDown={e=>e.key==='Enter'&&check()}
-          placeholder="PIN"
-          style={{width:'100%',boxSizing:'border-box',background:T.bg,border:`1.5px solid ${err?T.red:T.borderLt}`,borderRadius:8,padding:'10px 14px',color:T.text,fontSize:20,letterSpacing:8,outline:'none',fontFamily:'inherit',textAlign:'center',marginBottom:err?4:14}}/>
-        {err&&<div style={{fontSize:11,color:T.red,textAlign:'center',marginBottom:10}}>PIN incorect</div>}
-        <div style={{display:'flex',gap:8}}>
-          <button onClick={onCancel} style={{flex:1,background:'transparent',border:`1px solid ${T.border}`,borderRadius:7,padding:'8px',color:T.textMd,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Anulează</button>
-          <button onClick={check} style={{flex:1,background:T.accent,border:'none',borderRadius:7,padding:'8px',color:'#fff',fontWeight:600,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Accesează</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* ─── CHANGE PIN MODAL ───────────────────────────────────────────────────────── */
-const ChangePinModal=({T,onClose,onChanged})=>{
-  const [cur,setCur]=useState('');
-  const [next,setNext]=useState('');
-  const [confirm,setConfirm]=useState('');
-  const [err,setErr]=useState(null);
-  const [step,setStep]=useState(1); // 1=verify current, 2=set new
-
-  const pinInp=(value,onChange,placeholder,autoFocus=false)=>(
-    <input autoFocus={autoFocus} type="password" maxLength={8} value={value}
-      onChange={e=>{onChange(e.target.value);setErr(null);}}
-      placeholder={placeholder}
-      style={{width:'100%',boxSizing:'border-box',background:T.bg,border:`1.5px solid ${err?T.red:T.borderLt}`,
-        borderRadius:8,padding:'10px 14px',color:T.text,fontSize:18,letterSpacing:6,outline:'none',
-        fontFamily:'inherit',textAlign:'center'}}/>
-  );
-
-  const verifyCurrent=()=>{
-    if(cur===getStoredPin()) setStep(2);
-    else{setErr('PIN curent incorect');setCur('');}
-  };
-  const saveNew=()=>{
-    if(next.length<4){setErr('PIN-ul trebuie să aibă minim 4 caractere');return;}
-    if(next!==confirm){setErr('PIN-urile noi nu coincid');setConfirm('');return;}
-    localStorage.setItem(ADMIN_PIN_KEY,next);
-    onChanged();
-    onClose();
-  };
-
-  return(
-    <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.6)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:300}} onClick={onClose}>
-      <div style={{background:T.panel,border:`1px solid ${T.borderLt}`,borderRadius:14,padding:28,width:320,boxShadow:T.shadowLg}} onClick={e=>e.stopPropagation()}>
-        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
-          <Lock size={15} color={T.accent}/><span style={{fontSize:15,fontWeight:700,color:T.text}}>Schimbare PIN</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:20}}>
-          {[1,2].map(s=>(
-            <div key={s} style={{display:'flex',alignItems:'center',gap:6}}>
-              <div style={{width:20,height:20,borderRadius:'50%',background:step>=s?T.accent:T.border,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:700,color:step>=s?'#fff':T.textDim}}>{s}</div>
-              <span style={{fontSize:11,color:step===s?T.text:T.textDim}}>{s===1?'Verificare PIN curent':'PIN nou'}</span>
-              {s===1&&<div style={{width:20,height:1,background:T.border}}/>}
-            </div>
-          ))}
-        </div>
-
-        {step===1&&(
-          <>
-            <div style={{fontSize:12,color:T.textDim,marginBottom:12}}>Introduceți PIN-ul curent pentru a continua.</div>
-            {pinInp(cur,setCur,'PIN curent',true)}
-            {err&&<div style={{fontSize:11,color:T.red,textAlign:'center',marginTop:6}}>{err}</div>}
-            <div style={{display:'flex',gap:8,marginTop:16}}>
-              <button onClick={onClose} style={{flex:1,background:'transparent',border:`1px solid ${T.border}`,borderRadius:7,padding:'8px',color:T.textMd,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Anulează</button>
-              <button onClick={verifyCurrent} style={{flex:1,background:T.accent,border:'none',borderRadius:7,padding:'8px',color:'#fff',fontWeight:600,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Continuă</button>
-            </div>
-          </>
-        )}
-
-        {step===2&&(
-          <>
-            <div style={{fontSize:12,color:T.textDim,marginBottom:12}}>Introduceți noul PIN (minim 4 caractere).</div>
-            <div style={{display:'flex',flexDirection:'column',gap:8}}>
-              {pinInp(next,setNext,'PIN nou',true)}
-              {pinInp(confirm,setConfirm,'Confirmă PIN nou')}
-            </div>
-            {err&&<div style={{fontSize:11,color:T.red,textAlign:'center',marginTop:6}}>{err}</div>}
-            <div style={{display:'flex',gap:8,marginTop:16}}>
-              <button onClick={()=>{setStep(1);setNext('');setConfirm('');setErr(null);}} style={{flex:1,background:'transparent',border:`1px solid ${T.border}`,borderRadius:7,padding:'8px',color:T.textMd,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Înapoi</button>
-              <button onClick={saveNew} style={{flex:1,background:T.green,border:'none',borderRadius:7,padding:'8px',color:'#fff',fontWeight:600,cursor:'pointer',fontFamily:'inherit',fontSize:12}}>Salvează PIN</button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-};
-
-/* ─── CONTRACT VIEW ─────────────────────────────────────────────────────────── */
-const ContractView = ({project, onUpdate, T}) => {
-  const c = project.contract || {}
-  const facturi = project.facturi || []
-  const [showAddF, setShowAddF] = useState(false)
-  const [newF, setNewF] = useState({nr:'',data:'',suma:'',status:'emisa'})
-  const inp = {background:T.bg,border:`1px solid ${T.borderLt}`,borderRadius:7,padding:'7px 10px',color:T.text,fontSize:12,outline:'none',fontFamily:'inherit',width:'100%',boxSizing:'border-box'}
-  const upd = (field, val) => onUpdate({contract:{...c,[field]:val}})
-  const addFactura = () => {
-    if(!newF.nr||!newF.suma) return
-    onUpdate({facturi:[...facturi,{...newF,id:Math.random().toString(36).slice(2)}]})
-    setNewF({nr:'',data:'',suma:'',status:'emisa'})
-    setShowAddF(false)
-  }
-  const delFactura = (id) => onUpdate({facturi:facturi.filter(f=>f.id!==id)})
-  return (
-    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
-      {/* Contract info */}
-      <div style={{background:T.panel,border:`1px solid ${T.border}`,borderRadius:10,padding:20}}>
-        <div style={{fontSize:11,fontWeight:700,color:T.textMd,textTransform:'uppercase',letterSpacing:.8,marginBottom:16}}>Date contract</div>
-        {[['Nr. contract','nr'],['Data contract','dataContract'],['Valoare totală (RON)','valoare'],['Termen plată','termenPlata'],['Observații','obs']].map(([label,field])=>(
-          <div key={field} style={{marginBottom:12}}>
-            <div style={{fontSize:10,color:T.textDim,marginBottom:4,textTransform:'uppercase',letterSpacing:.5}}>{label}</div>
-            {field==='obs'
-              ? <textarea value={c[field]||''} onChange={e=>upd(field,e.target.value)} rows={3} style={{...inp,resize:'vertical'}}/>
-              : <input value={c[field]||''} onChange={e=>upd(field,e.target.value)} style={inp}/>
-            }
-          </div>
-        ))}
-      </div>
-      {/* Invoices */}
-      <div style={{background:T.panel,border:`1px solid ${T.border}`,borderRadius:10,padding:20}}>
-        <div style={{display:'flex',alignItems:'center',marginBottom:16}}>
-          <div style={{fontSize:11,fontWeight:700,color:T.textMd,textTransform:'uppercase',letterSpacing:.8,flex:1}}>Facturi</div>
-          <button onClick={()=>setShowAddF(s=>!s)} style={{background:T.accentBg,border:`1px solid ${T.accent}44`,borderRadius:6,padding:'4px 10px',color:T.accent,fontSize:11,cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',gap:5}}>
-            <Plus size={11}/>Adaugă
-          </button>
-        </div>
-        {showAddF&&(
-          <div style={{background:T.bg,border:`1px solid ${T.border}`,borderRadius:8,padding:12,marginBottom:12}}>
-            {[['Nr. factură','nr'],['Data','data'],['Sumă (RON)','suma']].map(([label,field])=>(
-              <div key={field} style={{marginBottom:8}}>
-                <div style={{fontSize:9,color:T.textDim,marginBottom:3,textTransform:'uppercase',letterSpacing:.5}}>{label}</div>
-                <input value={newF[field]} onChange={e=>setNewF(f=>({...f,[field]:e.target.value}))} style={inp}/>
-              </div>
-            ))}
-            <div style={{marginBottom:8}}>
-              <div style={{fontSize:9,color:T.textDim,marginBottom:3,textTransform:'uppercase',letterSpacing:.5}}>Status</div>
-              <select value={newF.status} onChange={e=>setNewF(f=>({...f,status:e.target.value}))} style={inp}>
-                <option value="emisa">Emisă</option>
-                <option value="incasata">Încasată</option>
-                <option value="restanta">Restantă</option>
-              </select>
-            </div>
-            <div style={{display:'flex',gap:6}}>
-              <button onClick={addFactura} style={{flex:1,background:T.accent,border:'none',borderRadius:6,padding:'6px',color:'#fff',fontSize:11,cursor:'pointer',fontFamily:'inherit',fontWeight:600}}>Salvează</button>
-              <button onClick={()=>setShowAddF(false)} style={{background:'transparent',border:`1px solid ${T.border}`,borderRadius:6,padding:'6px 10px',color:T.textMd,fontSize:11,cursor:'pointer',fontFamily:'inherit'}}>Anulează</button>
-            </div>
-          </div>
-        )}
-        {facturi.length===0&&!showAddF&&<div style={{fontSize:12,color:T.textDim,textAlign:'center',padding:'20px 0'}}>Nicio factură adăugată</div>}
-        {facturi.map(f=>(
-          <div key={f.id} style={{display:'flex',alignItems:'center',gap:8,padding:'8px 0',borderBottom:`1px solid ${T.border}`}}>
-            <div style={{flex:1}}>
-              <div style={{fontSize:12,fontWeight:600,color:T.text}}>Factura #{f.nr}</div>
-              <div style={{fontSize:10,color:T.textDim}}>{f.data} · {f.suma} RON</div>
-            </div>
-            <div style={{fontSize:10,fontWeight:600,color:f.status==='incasata'?T.green:f.status==='restanta'?T.red:T.amber,background:f.status==='incasata'?T.greenBg:f.status==='restanta'?T.redBg:T.amberBg,borderRadius:4,padding:'2px 7px'}}>
-              {f.status==='incasata'?'Încasată':f.status==='restanta'?'Restantă':'Emisă'}
-            </div>
-            <button onClick={()=>delFactura(f.id)} style={{background:'transparent',border:'none',color:T.textDim,cursor:'pointer',padding:2,display:'flex',alignItems:'center'}}>
-              <Trash2 size={12}/>
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 /* ─── CALENDAR ──────────────────────────────────────────────────────────────── */
 const CalendarWidget = ({projects, T, month, onPrev, onNext, notes=[], onAddNote, onDeleteNote}) => {
@@ -2769,7 +2584,7 @@ export default function App(){
                   <Users size={13}/>Gestionare utilizatori
                 </button>
                 <button onClick={()=>{setUMenu(false);setShowChangePinModal(true);}} style={{width:"100%",background:"transparent",border:"none",padding:"8px 12px",color:T.textMd,cursor:"pointer",fontSize:12,textAlign:"left",borderRadius:7,fontFamily:"inherit",display:"flex",alignItems:"center",gap:7}}>
-                  <Lock size={13}/>Schimbă PIN financiar
+                  <Lock size={13}/>Schimbă codul financiar
                 </button>
 <button onClick={()=>{setUMenu(false);logout();}} style={{width:"100%",background:"transparent",border:"none",padding:"8px 12px",color:T.red,cursor:"pointer",fontSize:12,textAlign:"left",borderRadius:7,fontFamily:"inherit",display:"flex",alignItems:"center",gap:7}}>
                   <LogOut size={13}/>Deconectare
@@ -2947,26 +2762,7 @@ export default function App(){
                 return navSection==='avize' ? (
                   <AvizeDashboard projects={projects} T={T} onNavigate={(projId,tab,avizId)=>navTo(projId,tab,avizId||null)}/>
                 ) : navSection==='financiar' ? (
-                  <div>
-                    <div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12}}>Situație financiară</div>
-                    {projects.map(p=>{
-                      const facturi=p.facturi||[]
-                      const total=facturi.reduce((s,f)=>s+(parseFloat(f.suma)||0),0)
-                      const incasat=facturi.filter(f=>f.status==='incasata').reduce((s,f)=>s+(parseFloat(f.suma)||0),0)
-                      return (
-                        <div key={p.id} style={{display:'flex',alignItems:'center',gap:12,padding:'10px 14px',background:T.panel,border:`1px solid ${T.border}`,borderRadius:8,marginBottom:8}}>
-                          <div style={{flex:1}}>
-                            <div style={{fontSize:13,fontWeight:600,color:T.text}}>{p.name}</div>
-                            <div style={{fontSize:11,color:T.textDim}}>{facturi.length} facturi</div>
-                          </div>
-                          <div style={{textAlign:'right'}}>
-                            <div style={{fontSize:13,fontWeight:700,color:T.accent}}>{total.toLocaleString()} RON total</div>
-                            <div style={{fontSize:11,color:T.green}}>{incasat.toLocaleString()} RON încasat</div>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  <Financiar projects={projects.filter(p=>!p._isCollab)} T={T} onSelect={p=>navTo(p.id,'contract',null)}/>
                 ) : (()=>{
                   const grouped = PROJECT_TYPES.map(pt=>({
                     ...pt,
@@ -3184,11 +2980,11 @@ export default function App(){
               )}
               {tab==="documente"&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
               {tab==="chat"&&<Chat project={sel} T={T} currentUser={CURRENT_USER} showToast={showToast} approvedUsers={approvedUsers} ownerUid={sel._isCollab?sel.ownerUid:user.uid} onNewMsg={()=>setChatUnreadProjects(s=>new Set([...s,sel.id]))}/>}
-              {tab==="contract"&&<ContractView project={sel} T={T} onUpdate={(data)=>{
-                if(!user) return
-                updateProject(user.uid,sel.id,data)
-                setProjects(ps=>ps.map(p=>p.id!==sel.id?p:{...p,...data}))
-              }}/>}
+              {tab==="contract"&&(sel._isCollab
+                ? <div style={{padding:16,color:T.textMd}}>Contractul e vizibil doar titularului proiectului.</div>
+                : !adminUnlocked
+                ? <div style={{padding:16,color:T.textMd}}>Zonă protejată. <button onClick={()=>requirePin(()=>{},'Scrie codul pentru Contract.')} style={{background:T.accent,color:'#fff',border:'none',borderRadius:7,padding:'8px 14px',cursor:'pointer',fontFamily:'inherit'}}>Deschide</button></div>
+                : <Contract key={sel.id} project={sel} T={T} onSave={data=>updateProject(user.uid,sel.id,data)}/>)}
             </div>
           )}
         </main>
@@ -3583,11 +3379,8 @@ export default function App(){
           </div>
         </div>
       )}
-
-      {/* PIN access modal */}
-      {pinModal&&<PinModal T={T} hint={pinModal.hint} onSuccess={pinModal.onSuccess} onCancel={()=>setPinModal(null)}/>}
-      {/* Change PIN modal */}
-      {showChangePinModal&&<ChangePinModal T={T} onClose={()=>setShowChangePinModal(false)} onChanged={()=>{setAdminUnlocked(false);showToast('PIN actualizat ✓',T.green);}}/>}
+      {pinModal&&<PinGate user={user} T={T} hint={pinModal.hint} onSuccess={pinModal.onSuccess} onCancel={()=>setPinModal(null)}/>}
+      {showChangePinModal&&<PinGate user={user} T={T} mod="schimba" onCancel={()=>setShowChangePinModal(false)} onSuccess={()=>{setShowChangePinModal(false);setAdminUnlocked(false);showToast('Cod salvat',T.green);}}/>}
 
       {/* Toast */}
       {toast&&(
