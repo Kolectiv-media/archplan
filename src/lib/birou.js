@@ -8,8 +8,9 @@ export const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100
 export const lista = x => !x ? [] : Array.isArray(x) ? x : Object.values(x)
 // Consumuri orientative (W); se pot modifica
 export const APARATE = [['PC', 150], ['Mac mini', 20], ['3 monitoare', 90], ['Iluminat', 40], ['Telefon', 5]].map(([n, w]) => ({ n, w: String(w) }))
-export const PRINT = ['A4 alb-negru', 'A4 color', 'A3 alb-negru', 'A3 color', 'A2', 'A1', 'A0'].map(n => ({ n, pret: '' }))
-export const GOL = { salariu: '', chirie: '', energieInclusa: false, aparate: APARATE, oreZi: '8', zile: '21', kwh: '1,80', alte: [], ore: '120', print: PRINT }
+// Media centrelor de copiere din București (decembrie 2026, hârtie 80 g), minus 10 %
+export const PRINT = [['A4 alb-negru', '0,32'], ['A4 color', '1,04'], ['A3 alb-negru', '0,83'], ['A3 color', '2,00'], ['A2 alb-negru', '2,88'], ['A2 color linii', '5,66'], ['A1 alb-negru', '4,48'], ['A1 color linii', '9,03'], ['A0 alb-negru', '6,72'], ['A0 color linii', '15,18']].map(([n, pret]) => ({ n, pret }))
+export const GOL = { salariu: '', chirie: '', energieInclusa: true, aparate: APARATE, oreZi: '8', zile: '21', kwh: '1,80', alte: [], ore: '120', print: PRINT }
 export const complet = b => ({ ...GOL, ...(b || {}), aparate: b ? lista(b.aparate) : APARATE, alte: lista(b?.alte), print: b?.print ? lista(b.print) : PRINT })
 
 export const calculBirou = b => {
