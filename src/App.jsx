@@ -1432,7 +1432,7 @@ const TABS=[
   {id:"faze",        label:"Faze",         I:Layers},
   {id:"avize",       label:"Avize",        I:Building2},
   {id:"specialitati",label:"Specialități", I:CheckSquare},
-  {id:"documente",   label:"Documente",    I:FileText},
+  {id:"documente",   label:"Memorii și cereri", I:FileText},
   {id:"gantt",       label:"Timeline",     I:BarChart2},
   {id:"chat",        label:"Chat",         I:MessageSquare},
   {id:"contract",    label:"Contract",     I:FileText,    locked:true},

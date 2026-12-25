@@ -48,7 +48,7 @@ export default function Documente({ project, onSave, T }) {
   // ── Lista documentelor ──
   if (!doc) return (
     <div style={{ padding: 16, maxWidth: 1000 }}>
-      <p style={{ ...mic, margin: '0 0 14px', fontSize: 14 }}>Datele comune se scriu o singură dată și apar în toate documentele proiectului.</p>
+      <p style={{ ...mic, margin: '0 0 14px', fontSize: 14 }}>Alege ce vrei să generezi. Datele comune se scriu o singură dată și apar peste tot.</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 10 }}>
         {Object.entries(DOCUMENTE).map(([k, d]) => {
           const n = lipsa(P, k).length
@@ -146,7 +146,7 @@ export default function Documente({ project, onSave, T }) {
   return (
     <div ref={sus} style={{ padding: 16, maxWidth: 900, color: T.text }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <button onClick={() => setDoc(null)} style={btn()}>Toate documentele</button>
+        <button onClick={() => setDoc(null)} style={btn()}>Toate memoriile</button>
         <div style={{ flex: '1 1 200px' }}><div style={{ fontSize: 17, fontWeight: 700 }}>{DOCUMENTE[doc].t}</div><div role="status" style={mic}>{stare}</div></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 6, marginBottom: 16 }}>

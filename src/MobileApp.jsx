@@ -964,7 +964,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cere
     { id: 'faze', label: 'Faze' },
     { id: 'avize', label: 'Avize' },
     { id: 'specialitati', label: 'Specialități' },
-    { id: 'documente', label: 'Documente' },
+    { id: 'documente', label: 'Memorii și cereri' },
     { id: 'timeline', label: 'Timeline' },
     { id: 'chat', label: 'Chat' },
     ...(project._isCollab ? [] : [{ id: 'contract', label: 'Contract', cod: true }]),
