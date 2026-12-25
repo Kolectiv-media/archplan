@@ -111,7 +111,7 @@ function Editor({ user, T, S, set, oferte, init, onBack, onCopie, onProiect, onD
 // Bonusul și nota de sub total: se modifică sau se scot separat. Câmpul gol nu apare la client.
 function Texte({ S, T, bonus, nota, pune }) {
   const rand = (k, l, v, implicit, x) => <div style={{ marginBottom: 14 }}>
-    <label style={{ ...S.lab, marginBottom: 6 }}>{l}<textarea rows={3} value={v} placeholder="Gol: nu apare în ofertă" onChange={e => pune({ [k]: e.target.value })} style={{ ...S.inp, resize: 'vertical' }} /></label>
+    <label style={{ ...S.lab, marginBottom: 6 }}>{l}<textarea aria-label={l} rows={3} value={v} placeholder="Gol: nu apare în ofertă" onChange={e => pune({ [k]: e.target.value })} style={{ ...S.inp, resize: 'vertical' }} /></label>
     {v ? <button style={{ ...S.btn(), color: T.red }} onClick={() => pune({ [k]: '' })}>Șterge {x}</button> : <button style={S.btn()} onClick={() => pune({ [k]: implicit })}>Pune textul standard</button>}</div>
   return <>{rand('bonus', 'Bonus', bonus, BONUS, 'bonusul')}{rand('nota', 'Notă', nota, NOTA, 'nota')}</>
 }
