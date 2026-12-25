@@ -115,7 +115,8 @@ const INST = [
 const instMeta = (id, custom) => INST.find(i => i.id === id) || { name: custom || 'Aviz', short: custom ? 'Aviz adăugat' : 'Aviz', Icon: Building2, color: '#8b949e', validity: 12 }
 
 // ── Phase/Aviz builders ───────────────────────────────────────────────────────
-const mkPhases = (start) => [
+const PUD_NAMES = { ph_pt_doc: 'Elaborare PUD', ph_pt_ver: 'Taxă RUR', ph_ac_dep: 'Depunere dosar HCL PUD', ph_ac_emit: 'Emitere aviz tehnic PUD arhitect-șef' }
+const mkPhases = (start, type) => [
   { phaseId: 'ph_cu_doc', name: 'Documentație CU', group: 'CU', status: 'pending', startDate: start, endDate: addDays(start, 14) },
   { phaseId: 'ph_cu_dep', name: 'Depunere CU', group: 'CU', status: 'pending', startDate: addDays(start, 14), endDate: addDays(start, 17) },
   { phaseId: 'ph_cu_emit', name: 'Emitere CU', group: 'CU', status: 'pending', startDate: addDays(start, 17), endDate: addDays(start, 47) },
@@ -126,7 +127,7 @@ const mkPhases = (start) => [
   { phaseId: 'ph_pt_ver', name: 'Verificare PT', group: 'PT', status: 'pending', startDate: addDays(start, 110), endDate: addDays(start, 117) },
   { phaseId: 'ph_ac_dep', name: 'Depunere AC', group: 'AC', status: 'pending', startDate: addDays(start, 117), endDate: addDays(start, 120) },
   { phaseId: 'ph_ac_emit', name: 'Emitere AC', group: 'AC', status: 'pending', startDate: addDays(start, 120), endDate: addDays(start, 150) },
-]
+].map(p => type === 'urbanism' && PUD_NAMES[p.phaseId] ? { ...p, name: PUD_NAMES[p.phaseId] } : p)
 const mkAvize = (start = TODAY) => INST.map(inst => ({
   instId: inst.id,
   avizId: `av_${inst.id}`,
@@ -1710,7 +1711,7 @@ export default function MobileApp() {
       client: form.client.trim(),
       location: form.location.trim(),
       startDate: start,
-      phases: mkPhases(start),
+      phases: mkPhases(start, form.type),
       avize: mkAvize(start),
       specialitati: [],
     }

@@ -250,7 +250,9 @@ const cascadeForward=(phases,fromPhId,fromEndDate,avize=[])=>{
 };
 
 /* ─── DEMO PROJECTS ──────────────────────────────────────────────────────────── */
-const mkPhases=(start,statuses)=>{
+// La urbanism (PUD) ultimele patru faze au alt nume; ID-urile rămân, ca termenele să se recalculeze la fel
+const PUD_NAMES={pt_doc:"Elaborare PUD",pt_ver:"Taxă RUR",ac_dep:"Depunere dosar HCL PUD",ac_emit:"Emitere aviz tehnic PUD arhitect-șef"};
+const mkPhases=(start,statuses,type)=>{
   const tpl=[
     {id:"cu_doc",  name:"Elaborare documentație CU",   group:"CU",   dur:14, w:false},
     {id:"cu_dep",  name:"Depunere cerere CU",          group:"CU",   dur:3,  w:false},
@@ -262,7 +264,7 @@ const mkPhases=(start,statuses)=>{
     {id:"pt_ver",  name:"Verificare proiect",          group:"PT",   dur:7,  w:true},
     {id:"ac_dep",  name:"Depunere dosar AC",           group:"AC",   dur:3,  w:true},
     {id:"ac_emit", name:"Emitere AC",                  group:"AC",   dur:30, w:true},
-  ];
+  ].map(t=>type==='urbanism'&&PUD_NAMES[t.id]?{...t,name:PUD_NAMES[t.id]}:t);
   let cur=start;
   return tpl.map((t,i)=>{
     const s=cur;
@@ -2479,7 +2481,7 @@ export default function App(){
       location:newProjLoc.trim(),
       startDate:start,
       type:newProjType,
-      phases:mkPhases(start,Array(10).fill("pending")),
+      phases:mkPhases(start,Array(10).fill("pending"),newProjType),
       avize:mkAvize(start),
       members:[{id:user.uid,name:CURRENT_USER.name,email:CURRENT_USER.email,role:"owner"}],
       acAttachments:[],
