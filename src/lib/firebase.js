@@ -18,7 +18,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const rtdb = getDatabase(app)
-export const fsdb = getFirestore(app)
+// Baza din Firebase se numește "default", nu "(default)" — fără nume, linkurile scurte nu se salvează
+export const fsdb = getFirestore(app, 'default')
 export const storage = getStorage(app)
 export const googleProvider = new GoogleAuthProvider()
 export const messaging = null
