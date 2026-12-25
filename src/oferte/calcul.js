@@ -40,7 +40,7 @@ export const cuTarife = (linii, t) => arr(linii).map(l => l.faza && tarif(t, l.f
 export const nou = (oferte, set) => ({
   nr: numar(oferte), data: azi(), zile: '15', beneficiar: '', tel: '', email: '', proiect: '', amplasament: '', sup: '',
   linii: cuTarife(arr(set?.linii).length ? arr(set.linii).map(l => ({ ...S('', '', 'buc'), ...l })) : SERVICII, set?.tarife),
-  bonus: BONUS, nota: NOTA, tva: set?.tva || '', stare: 'ciorna',
+  bonus: set?.bonus ?? BONUS, nota: set?.nota ?? NOTA, tva: set?.tva || '', stare: 'ciorna',
 })
 
 export const probleme = (o, oferte = []) => [

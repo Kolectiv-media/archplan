@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { STARI, MODURI, TVA, FAZE, TARIFE, tarif, valoare, total, eur, zi, azi, panaLa, numar, nou, cuTarife, probleme, publica, amprenta, arr } from './calcul.js'
+import { STARI, MODURI, TVA, FAZE, TARIFE, tarif, valoare, total, eur, zi, azi, panaLa, numar, nou, cuTarife, probleme, publica, amprenta, arr, BONUS, NOTA } from './calcul.js'
 import { ascultaOferte, ascultaSetari, salveazaOferta, salveazaSetari, codLink, publicaLink, stergeLink, stergeOferta } from './baza.js'
 import { suma } from '../lib/bani.js'
 import Foaie from './Foaie.jsx'
@@ -31,8 +31,8 @@ export default function Oferte({ user, T, deschis, cereCod, onProiect, onDeschid
   return (
     <div style={{ color: T.text, maxWidth: 900 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
-        <h2 style={{ fontSize: 18, margin: 0, flex: '1 1 90px' }}>Oferte</h2>
-        <button style={S.btn()} onClick={() => cereCod(() => setTarife(true))}>Tarife</button>
+        <h2 style={{ fontSize: 18, margin: 0, flex: '1 1 70px' }}>Oferte</h2>
+        <button style={S.btn()} onClick={() => cereCod(() => setTarife(true))}>Tarife și texte</button>
         <button style={S.btn(true)} onClick={() => setSel({ ...nou(oferte, set), id: id(), creat: Date.now() })}>Ofertă nouă</button>
       </div>
       {oferte.length > 0 && <label style={S.lab}>Arată<select value={filtru} onChange={e => setFiltru(e.target.value)} style={S.inp}><option value="toate">Toate ({oferte.length})</option>{Object.entries(STARI).map(([k, l]) => <option key={k} value={k}>{l} ({oferte.filter(o => o.stare === k).length})</option>)}</select></label>}
@@ -95,9 +95,8 @@ function Editor({ user, T, S, set, oferte, init, onBack, onCopie, onProiect, onD
             {areTarife > 0 && <button style={S.btn()} onClick={() => { pune({ linii: cuTarife(ultim.current.linii, set.tarife) }); toast('Tarifele curente au fost aplicate') }}>Aplică tarifele curente</button>}</div></section>
         <div style={{ ...S.card, display: 'flex', justifyContent: 'space-between', fontSize: 20, fontWeight: 700 }}><span>Total</span><span>{eur(total(o))}</span></div>
         <section style={S.card}><h3 style={S.h3}>Ofertă</h3><div style={S.grid}>{cp('nr', 'Număr')}{cp('data', 'Data', { type: 'date' })}{cp('zile', 'Valabilitate (zile)', { inputMode: 'numeric' })}
-          <label style={S.lab}>Mențiune TVA<select value={o.tva || ''} onChange={e => pune({ tva: e.target.value })} style={S.inp}>{TVA.map(x => <option key={x} value={x}>{x || 'Fără mențiune'}</option>)}</select></label></div>
-          <label style={S.lab}>Text bonus<textarea rows={2} value={o.bonus || ''} onChange={e => pune({ bonus: e.target.value })} style={{ ...S.inp, resize: 'vertical' }} /></label>
-          <label style={S.lab}>Notă<textarea rows={3} value={o.nota || ''} onChange={e => pune({ nota: e.target.value })} style={{ ...S.inp, resize: 'vertical' }} /></label></section></>}
+          <label style={S.lab}>Mențiune TVA<select value={o.tva || ''} onChange={e => pune({ tva: e.target.value })} style={S.inp}>{TVA.map(x => <option key={x} value={x}>{x || 'Fără mențiune'}</option>)}</select></label></div></section>
+        <section style={S.card}><h3 style={S.h3}>Text sub total</h3><Texte {...{ S, T }} bonus={o.bonus || ''} nota={o.nota || ''} pune={pune} /></section></>}
       <section style={{ ...S.card, marginTop: 12 }}>
         <label style={S.lab}>Starea ofertei<select value={o.stare} onChange={e => pune({ stare: e.target.value })} style={{ ...S.inp, color: culoare(T, o.stare) }}>{Object.entries(STARI).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -107,6 +106,14 @@ function Editor({ user, T, S, set, oferte, init, onBack, onCopie, onProiect, onD
       {trimite && <Trimite {...{ user, T, S, o, pb, pune, scrie }} onClose={() => setTrimite(false)} />}
       {conv && <Converteste {...{ T, S, o }} onClose={() => setConv(false)} onGata={async d => { const id = await onProiect(d); pune({ proiectId: id }); await scrie(); setConv(false); toast('Proiect creat'); onDeschideProiect(id) }} />}
     </div>)
+}
+
+// Bonusul și nota de sub total: se modifică sau se scot separat. Câmpul gol nu apare la client.
+function Texte({ S, T, bonus, nota, pune }) {
+  const rand = (k, l, v, implicit, x) => <div style={{ marginBottom: 14 }}>
+    <label style={{ ...S.lab, marginBottom: 6 }}>{l}<textarea rows={3} value={v} placeholder="Gol: nu apare în ofertă" onChange={e => pune({ [k]: e.target.value })} style={{ ...S.inp, resize: 'vertical' }} /></label>
+    {v ? <button style={{ ...S.btn(), color: T.red }} onClick={() => pune({ [k]: '' })}>Șterge {x}</button> : <button style={S.btn()} onClick={() => pune({ [k]: implicit })}>Pune textul standard</button>}</div>
+  return <>{rand('bonus', 'Bonus', bonus, BONUS, 'bonusul')}{rand('nota', 'Notă', nota, NOTA, 'nota')}</>
 }
 
 const Fereastra = ({ T, titlu, onClose, children }) => {
@@ -169,16 +176,17 @@ function Converteste({ T, S, o, onClose, onGata }) {
 }
 
 function Tarife({ user, T, S, set, onBack }) {
-  const [t, setT] = useState(set.tarife || {}), [tva, setTva] = useState(set.tva || ''), [linii, setLinii] = useState(arr(set.linii).length ? arr(set.linii) : nou([], null).linii), [msg, setMsg] = useState('')
-  const salveaza = () => salveazaSetari(user.uid, { tarife: t, tva, linii }).then(() => setMsg('Salvat. Se aplică la ofertele noi.'), () => setMsg('Nu s-a salvat. Verifică conexiunea'))
+  const [t, setT] = useState(set.tarife || {}), [tva, setTva] = useState(set.tva || ''), [linii, setLinii] = useState(arr(set.linii).length ? arr(set.linii) : nou([], null).linii), [msg, setMsg] = useState(''), [tx, setTx] = useState({ bonus: set.bonus ?? BONUS, nota: set.nota ?? NOTA })
+  const salveaza = () => salveazaSetari(user.uid, { tarife: t, tva, linii, ...tx }).then(() => setMsg('Salvat. Se aplică la ofertele noi.'), () => setMsg('Nu s-a salvat. Verifică conexiunea'))
   const pl = (i, d) => { setMsg(''); setLinii(linii.map((l, j) => j === i ? { ...l, ...d } : l)) }
   return (
     <div style={{ color: T.text, maxWidth: 900 }}>
       <button style={S.btn()} onClick={onBack}>Toate ofertele</button>
-      <h2 style={{ fontSize: 18, margin: '16px 0 4px' }}>Tarife</h2><p style={{ ...S.mic, margin: '0 0 14px' }}>Le vezi doar tu. Clientul primește numai prețul final pe serviciu.</p>
+      <h2 style={{ fontSize: 18, margin: '16px 0 4px' }}>Tarife și texte</h2><p style={{ ...S.mic, margin: '0 0 14px' }}>Le vezi doar tu. Clientul primește numai prețul final pe serviciu.</p>
       <div style={{ ...S.grid, gap: 12 }}>{Object.entries(FAZE).map(([f, l]) => <section key={f} style={S.card}><h3 style={S.h3}>{l} (€/m²)</h3>{TARIFE.map(([k, n]) => <label key={k} style={S.lab}>{n}<input aria-label={`${l} ${n}`} inputMode="decimal" value={t[f + '_' + k] || ''} onChange={e => { setMsg(''); setT({ ...t, [f + '_' + k]: e.target.value }) }} style={S.inp} /></label>)}<b>Total {eur(tarif(t, f))}/m²</b></section>)}</div>
       <section style={S.card}><h3 style={S.h3}>Prețuri pentru celelalte servicii</h3>{linii.map((l, i) => l.faza ? null : <label key={i} style={S.lab}>{l.s} (€/{l.um}){l.mod === 'gratuit' ? ', oferit gratuit' : ''}<input inputMode="decimal" value={l.pret || ''} onChange={e => pl(i, { pret: e.target.value })} style={S.inp} /></label>)}
         <label style={S.lab}>Mențiune TVA implicită<select value={tva} onChange={e => { setMsg(''); setTva(e.target.value) }} style={S.inp}>{TVA.map(x => <option key={x} value={x}>{x || 'Fără mențiune'}</option>)}</select></label></section>
-      <button style={S.btn(true)} onClick={salveaza}>Salvează tarifele</button><span role="status" style={{ ...S.mic, marginLeft: 10 }}>{msg}</span>
+      <section style={S.card}><h3 style={S.h3}>Text sub total, la ofertele noi</h3><Texte {...{ S, T }} {...tx} pune={d => { setMsg(''); setTx({ ...tx, ...d }) }} /></section>
+      <button style={S.btn(true)} onClick={salveaza}>Salvează</button><span role="status" style={{ ...S.mic, marginLeft: 10 }}>{msg}</span>
     </div>)
 }
