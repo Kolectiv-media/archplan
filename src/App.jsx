@@ -2306,7 +2306,7 @@ export default function App(){
                 <div style={{fontSize:13,color:T.textDim}}>Studio Office Kolectiv — {fmt(TODAY)}</div>
               </div>
               {/* KPIs */}
-              <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
+              <div style={{display:navSection==="mesaje"?"none":"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
                 {[
                   {l:"Total proiecte", v:projects.length,                                          c:T.accent, I:Layers,       ns:'toate'},
                   {l:"Active",         v:projects.filter(p=>pctOf(p.phases)<100).length,           c:T.amber,  I:Clock,        ns:'active'},
@@ -2334,8 +2334,8 @@ export default function App(){
                   <AvizeDashboard projects={projects} T={T} onNavigate={(projId,tab,avizId)=>navTo(projId,tab,avizId||null)}/>
                 ) : navSection==='mesaje' ? (
                   <div>
-                    <Notificari user={user} T={T} toast={m=>showToast(m,T.green)}/>
-                    <div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:'hidden'}}><Mesaje key={mesPid} pid={mesPid} proiecte={allProjects} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 320px))" onMesajNou={playMsgBeep} onDeschide={id=>navTo(id,'chat',null)}/></div>
+                    <Notificari user={user} T={T} toast={m=>showToast(m,T.green)} scurt/>
+                    <div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:'hidden'}}><Mesaje key={mesPid} pid={mesPid} proiecte={allProjects} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 230px))" onMesajNou={playMsgBeep} onDeschide={id=>navTo(id,'chat',null)}/></div>
                   </div>
                 ) : navSection==='oferte' ? (
                   <Suspense fallback={<div style={{color:T.textMd}}>Se încarcă…</div>}>

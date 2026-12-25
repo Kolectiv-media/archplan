@@ -6,17 +6,22 @@ let evInstalare = null
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInstalare = e; window.dispatchEvent(new Event('se-poate-instala')) })
 
 export default function Notificari({ user, T, toast, scurt }) {
-  const [s, setS] = useState(''), [run, setRun] = useState(false), [admin, setAdmin] = useState(false), [inst, setInst] = useState(!!evInstalare), [cheie, setCheie] = useState(''), [ascuns, setAscuns] = useState(() => scurt && !!sessionStorage.getItem('notif_ascuns'))
+  const [s, setS] = useState(''), [run, setRun] = useState(false), [admin, setAdmin] = useState(false), [inst, setInst] = useState(!!evInstalare), [cheie, setCheie] = useState(''), [ascuns, setAscuns] = useState(() => scurt && !!sessionStorage.getItem('notif_ascuns')), [det, setDet] = useState(!scurt)
   const vezi = () => starePush().then(setS, () => setS('indisponibil'))
   useEffect(() => { vezi(); checkOwner(user.email).then(setAdmin, () => {}); const g = () => setInst(true); window.addEventListener('se-poate-instala', g); return () => window.removeEventListener('se-poate-instala', g) }, [user.email])
   const btn = p => ({ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: `1px solid ${p ? T.accent : T.border}`, background: p ? T.accent : 'transparent', color: p ? '#fff' : T.text, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' })
   const p = { fontSize: 14, lineHeight: 1.5, margin: '0 0 10px', color: T.textMd }
   const act = async () => { setRun(true); try { const r = await activeazaPush(); setS(r); if (r === 'activ') { window.dispatchEvent(new Event('push-schimbat')); toast('Notificările sunt active pe acest aparat') } } catch (e) { console.warn('push:', e); toast('Notificările nu s-au putut activa. Încearcă din nou') } setRun(false) }
   const opr = async () => { await oprestePush(); window.dispatchEvent(new Event('push-schimbat')); setS('inactiv'); toast('Notificările sunt oprite pe acest aparat') }
-  if (!s || ascuns || (scurt && ['activ', 'indisponibil', 'refuzat'].includes(s)) || (scurt && s === 'neconfigurat')) return null
+  if (!s || ascuns || (scurt && ['activ', 'indisponibil', 'refuzat'].includes(s)) || (scurt && s === 'neconfigurat' && !admin)) return null
+  if (!det) return (
+    <section style={{ display: 'flex', alignItems: 'center', gap: 4, borderBottom: `1px solid ${T.border}` }}>
+      <button onClick={() => setDet(true)} style={{ ...btn(), flex: 1, border: 0, padding: '4px 0', color: T.accent, textAlign: 'left' }}>{s === 'instaleaza' ? 'Pune ArchPlan pe ecran, cu notificări' : s === 'neconfigurat' ? 'Pornește notificările pentru echipă' : 'Activează notificările'}</button>
+      <button aria-label="Ascunde" onClick={() => { sessionStorage.setItem('notif_ascuns', '1'); setAscuns(true) }} style={{ ...btn(), border: 0, padding: '4px 10px', color: T.textMd, fontSize: 18 }}>×</button>
+    </section>)
   return (
     <section style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 14, color: T.text, marginBottom: scurt ? 0 : 16 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}><b style={{ flex: 1, fontSize: 15 }}>{s === 'instaleaza' ? 'Pune ArchPlan pe ecranul telefonului' : 'Notificări'}</b>{scurt && <button onClick={() => { sessionStorage.setItem('notif_ascuns', '1'); setAscuns(true) }} style={{ ...btn(), border: 0, padding: '4px 8px', color: T.textMd }}>Ascunde</button>}</div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}><b style={{ flex: 1, fontSize: 15 }}>{s === 'instaleaza' ? 'Pune ArchPlan pe ecranul telefonului' : 'Notificări'}</b>{scurt && <button onClick={() => { sessionStorage.setItem('notif_ascuns', '1'); setAscuns(true) }} style={{ ...btn(), border: 0, padding: '4px 8px', color: T.textMd }}>Închide</button>}</div>
       {s === 'instaleaza' && <><p style={p}>Pe iPhone, notificările și numărul de pe iconiță merg doar din aplicația pusă pe ecran:</p><ol style={{ ...p, paddingLeft: 20 }}><li>În Safari, apasă butonul Partajare (pătratul cu săgeată în sus).</li><li>Alege „Adaugă la ecranul principal”.</li><li>Deschide ArchPlan de pe iconiță, autentifică-te și activează notificările.</li></ol></>}
       {s === 'inactiv' && <><p style={p}>Primești mesajele noi și cu aplicația închisă, iar iconița arată câte ai necitite.</p><button disabled={run} style={btn(true)} onClick={act}>Activează notificările</button></>}
       {s === 'activ' && <><p style={p}>Active pe acest aparat.</p><button style={btn()} onClick={opr}>Oprește pe acest aparat</button></>}
