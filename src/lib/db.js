@@ -5,6 +5,14 @@ import { rtdb, fsdb } from './firebase.js'
 
 const toArr = v => !v ? [] : Array.isArray(v) ? v : Object.values(v)
 
+// Firebase nu păstrează listele goale; le punem la loc ca ecranele să nu cadă
+const norm = p => ({
+  ...p,
+  phases: toArr(p.phases),
+  avize: toArr(p.avize).map(a => ({ ...a, steps: toArr(a.steps) })),
+  specialitati: toArr(p.specialitati),
+})
+
 // ── CONNECTION STATUS ─────────────────────────────────────────────────────────
 export const listenConnected = (cb) =>
   onValue(ref(rtdb, '.info/connected'), snap => cb(snap.val() === true))
@@ -16,7 +24,7 @@ export const listenProjects = (uid, cb, onErr) =>
     snap => {
       const val = snap.val()
       const ps = val
-        ? Object.entries(val).map(([id, d]) => ({ id, ...d }))
+        ? Object.entries(val).map(([id, d]) => norm({ id, ...d }))
             .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         : []
       cb(ps)
@@ -246,12 +254,13 @@ export const publicProject = (project, config = {}) => {
   const out = pick(project, ['name', 'client', 'location', 'type', 'startDate', 'clientNote'])
   if (c.showPhases) out.phases = toArr(project.phases).map(x => pick(x, ['phaseId', 'name', 'group', 'status', 'startDate', 'endDate']))
   if (c.showAvize) out.avize = toArr(project.avize).map(x => pick(x, ['avizId', 'instId', 'customName', 'status', 'dosarNr', 'submissionDate', 'estimatedDate', 'emissionDate', 'expiryDate']))
-  if (c.showSpec) out.specialitati = toArr(project.specialitati).map(x => pick(x, ['specId', 'name', 'status', 'dueDate', 'responsible']))
+  if (c.showSpec) out.specialitati = toArr(project.specialitati).map(x => pick(x, ['specId', 'typeId', 'customName', 'name', 'status', 'dueDate', 'responsible']))
   return out
 }
 
-// Slug token = only lowercase letters, digits, hyphens, short
-export const isSlugToken = (token) => /^[a-z0-9][a-z0-9-]{2,60}[a-z0-9]$/.test(token)
+// Token scurt = se caută în Firestore. ID-urile Firebase au și majuscule și _, de aceea contează lungimea:
+// linkurile lungi (base64) au mereu mult peste 80 de caractere.
+export const isSlugToken = (token) => /^[A-Za-z0-9_-]{4,80}$/.test(token) && !token.startsWith('b64_')
 
 export const publishClientView = async (token, ownerUid, projectId, project, config = {}) => {
   // JSON roundtrip is the safest way to strip undefined, Firebase sentinels, functions
@@ -366,7 +375,7 @@ export const listenCollabProjects = (uid, cb) => {
     for (const [pid, { ownerUid, ownerEmail = '' }] of Object.entries(val)) {
       if (!projectListeners.has(pid)) {
         const u = onValue(ref(rtdb, `users/${ownerUid}/projects/${pid}`), psnap => {
-          if (psnap.exists()) projectData.set(pid, { id: pid, ownerUid, ownerEmail, _isCollab: true, ...psnap.val() })
+          if (psnap.exists()) projectData.set(pid, norm({ id: pid, ownerUid, ownerEmail, _isCollab: true, ...psnap.val() }))
           else projectData.delete(pid)
           notify()
         })

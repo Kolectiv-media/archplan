@@ -490,7 +490,7 @@ const SharedView = ({ token }) => {
   const avize  = p.avize  || []
   const specs  = p.specialitati || []
   const pct = phases.length ? Math.round(phases.filter(ph=>ph.status==='approved').length/phases.length*100) : 0
-  const avizDone = avize.filter(av=>av.status==='approved').length
+  const avizDone = avize.filter(av=>av.status==='approved'||av.status==='picked_up').length
   const typeColor = PROJECT_TYPES.find(t=>t.id===p.type)?.color || '#58a6ff'
   const showPhases = config.showPhases !== false && config.faze !== false
   const showAvize  = config.showAvize  !== false && config.avize  !== false
@@ -576,15 +576,15 @@ const SharedView = ({ token }) => {
             <div style={{fontSize:12,fontWeight:700,color:T.textMd,textTransform:'uppercase',letterSpacing:.8,marginBottom:14}}>Avize</div>
             {avize.map(av => {
               const inst = INST.find(i=>i.id===av.instId)
-              const sm = {pending:{l:'WIP',c:'#484f58'},in_progress:{l:'În lucru',c:'#d29922'},submitted:{l:'Depus',c:'#58a6ff'},approved:{l:'Obținut ✓',c:'#3fb950'},rejected:{l:'Respins',c:'#f85149'}}
-              const s = sm[av.status]||sm.pending
+              const st = AVIZ_STATUSES.find(x=>x.id===av.status)||AVIZ_STATUSES[0]
+              const s = {l:st.label,c:st.color}
               const daysLeft = av.expiryDate ? Math.round((new Date(av.expiryDate)-new Date())/86400000) : null
               return (
                 <div key={av.avizId} style={{padding:'12px 0',borderBottom:`1px solid ${T.border}`}}>
                   <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:6}}>
                     {inst&&<inst.Icon size={14} color={inst.color}/>}
                     <div style={{flex:1}}>
-                      <div style={{fontSize:13,color:T.text,fontWeight:500}}>{inst?.name||av.instId}</div>
+                      <div style={{fontSize:13,color:T.text,fontWeight:500}}>{inst?.name||av.customName||'Aviz'}</div>
                       {av.dosarNr&&<div style={{fontSize:10,color:T.textDim,marginTop:1}}>Nr. dosar: <strong>{av.dosarNr}</strong></div>}
                     </div>
                     <div style={{fontSize:11,fontWeight:600,color:s.c,background:`${s.c}14`,border:`1px solid ${s.c}33`,borderRadius:4,padding:'2px 8px',flexShrink:0}}>{s.l}</div>
@@ -611,13 +611,13 @@ const SharedView = ({ token }) => {
           <div style={{background:T.panel,border:`1px solid ${T.border}`,borderRadius:10,padding:20,marginBottom:16}}>
             <div style={{fontSize:12,fontWeight:700,color:T.textMd,textTransform:'uppercase',letterSpacing:.8,marginBottom:14}}>Specialități</div>
             {specs.map(sp => {
-              const sm = {pending:{l:'WIP',c:'#484f58'},in_progress:{l:'În lucru',c:'#d29922'},submitted:{l:'Depus',c:'#58a6ff'},approved:{l:'Finalizat',c:'#3fb950'},rejected:{l:'Respins',c:'#f85149'}}
-              const s = sm[sp.status]||sm.pending
+              const st = SPEC_STATUSES.find(x=>x.id===sp.status)||SPEC_STATUSES[0]
+              const s = {l:st.label,c:st.color}
               return (
                 <div key={sp.specId} style={{display:'flex',alignItems:'center',gap:10,padding:'9px 0',borderBottom:`1px solid ${T.border}`}}>
                   <div style={{width:8,height:8,borderRadius:'50%',background:s.c,flexShrink:0}}/>
                   <div style={{flex:1}}>
-                    <div style={{fontSize:13,color:T.text,fontWeight:500}}>{sp.name}</div>
+                    <div style={{fontSize:13,color:T.text,fontWeight:500}}>{sp.customName||sp.name||SPECIALITATI_LIST.find(x=>x.id===sp.typeId)?.label||'Specialitate'}</div>
                     {sp.responsible&&<div style={{fontSize:10,color:T.textDim,marginTop:1}}>Responsabil: {sp.responsible}</div>}
                   </div>
                   {sp.dueDate&&<div style={{fontSize:10,color:T.textDim}}>{sp.dueDate}</div>}
@@ -1218,7 +1218,7 @@ const AvizeView=({project,onUpdate,onAddAviz,onRemoveAviz,T,autoOpenAviz})=>{
       {project.avize.map(av=>{
         const inst=INST.find(i=>i.id===av.instId)||{name:av.customName||'Aviz',short:(av.customName||'Aviz').slice(0,4),Icon:FileText,color:'#8b949e',validity:12,info:''};
         const ds=av.steps.filter(s=>s.status==="approved").length;
-        const pv=Math.round(ds/av.steps.length*100);
+        const pv=av.steps.length?Math.round(ds/av.steps.length*100):(['approved','picked_up'].includes(av.status)?100:0);
         const isOpen=open===av.avizId;
         const isApproved=av.status==='approved'||av.status==='picked_up';
         return(
@@ -1883,7 +1883,7 @@ const AvizeDashboard = ({projects, T, onNavigate}) => {
                 {inst&&<inst.Icon size={15} color={inst.color}/>}
               </div>
               <div>
-                <div style={{fontSize:12,fontWeight:600,color:T.text}}>{inst?.name||av.instId}</div>
+                <div style={{fontSize:12,fontWeight:600,color:T.text}}>{inst?.name||av.customName||'Aviz'}</div>
                 {!hideProj&&<div style={{display:'flex',alignItems:'center',gap:5,marginTop:2}}>
                   <div style={{width:6,height:6,borderRadius:'50%',background:tc,flexShrink:0}}/>
                   <span style={{fontSize:10,color:T.textDim,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{av.projName}</span>
@@ -3032,7 +3032,7 @@ export default function App(){
                           ;(av.steps||[]).forEach(s=>{
                             if(s.status!=='approved'&&s.date){
                               const d=diffD(TODAY,s.date)
-                              if(d>=0&&d<=7) evs.push({type:'aviz',label:`Aviz ${inst?.short||av.instId}`,d,color:'#58a6ff',rec:inst?.info||'Pregătiți documentele și depuneți dosarul la instituție.'})
+                              if(d>=0&&d<=7) evs.push({type:'aviz',label:`Aviz ${inst?.short||av.customName||''}`,d,color:'#58a6ff',rec:inst?.info||'Pregătiți documentele și depuneți dosarul la instituție.'})
                             }
                           })
                         }

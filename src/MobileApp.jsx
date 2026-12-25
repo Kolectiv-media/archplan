@@ -112,7 +112,7 @@ const INST = [
   { id: 'mediu',     name: 'APM — Mediu',              short: 'Mediu',     Icon: Leaf,     color: '#3fb950', validity: 12 },
   { id: 'drumuri',   name: 'DRDP / Drumuri',           short: 'Drumuri',   Icon: Map,      color: '#8b949e', validity: 12 },
 ]
-const instMeta = id => INST.find(i => i.id === id) || { name: id, short: id, Icon: Building2, color: '#8b949e', validity: 12 }
+const instMeta = (id, custom) => INST.find(i => i.id === id) || { name: custom || 'Aviz', short: custom ? 'Aviz adăugat' : 'Aviz', Icon: Building2, color: '#8b949e', validity: 12 }
 
 // ── Phase/Aviz builders ───────────────────────────────────────────────────────
 const mkPhases = (start) => [
@@ -535,7 +535,7 @@ function AvizeTab({ project, ownerUid, T, toast }) {
       upd.emissionDate = null
     }
     await updateAviz(av.avizId, upd)
-    toast(`${instMeta(av.instId).short}: ${avizMeta(next).label}`)
+    toast(`${instMeta(av.instId, av.customName).name}: ${avizMeta(next).label}`)
   }
 
   const removeAviz = async (e, avizId) => {
@@ -566,7 +566,7 @@ function AvizeTab({ project, ownerUid, T, toast }) {
         </div>
       )}
       {avize.map(av => {
-        const inst = instMeta(av.instId)
+        const inst = instMeta(av.instId, av.customName)
         const meta = avizMeta(av.status)
         const isExpanded = expandedId === av.avizId
         const InstIcon = inst.Icon
