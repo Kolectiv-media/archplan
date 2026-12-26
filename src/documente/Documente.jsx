@@ -7,11 +7,12 @@ import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
 import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 import { coerenta, amprenta, stareText, neatins } from './coerenta.js'
 import Indicatori from './Indicatori.jsx'
+import Profil from './Profil.jsx'
 import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
-const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, mod: Date.now() })
+const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, prof: P.prof, mod: Date.now() })
 
 export default function Documente({ project, onSave, T }) {
   const [P, setP] = useState(() => fisa(project))
@@ -76,9 +77,15 @@ export default function Documente({ project, onSave, T }) {
           <div style={{ ...mic, margin: '4px 0 10px' }}>POT, CUT și ce este admis: acum, propus și rezultat</div>
           <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Tabel Excel</div>
         </button>}
+        {P.cat === 'urbanism' && <button onClick={() => setDoc('prof')} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>Profile stradale</div>
+          <div style={{ ...mic, margin: '4px 0 10px' }}>Secțiunea străzii, cotată și la scară</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Imagine PNG</div>
+        </button>}
       </div>
     </div>)
 
+  if (doc === 'prof') return <Profil {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} />
   if (doc === 'ind') return <Indicatori {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} />
 
   const S = sectiuni(doc, P), i = Math.max(0, S.findIndex(s => s.id === sect)), s = S[i]
