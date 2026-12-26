@@ -4,6 +4,7 @@ import { suprafete } from './compune.js'
 import { F_A_01, areEx, interv, desf } from './autorizare-auto.js'
 
 const n1 = s => String(s ?? '').replace(/\s+/g, ' ').trim()
+const mii = x => /^\d{4,}$/.test(x) ? (+x).toLocaleString('ro-RO') : x
 const VERIF = ['rez', 'foc', 'ig', 'sig', 'zg', 'en']
 // Privind terenul din stradă: latura din dreapta și cea din stânga
 const DR = { Nord: 'Vest', Sud: 'Est', Est: 'Nord', Vest: 'Sud' }
@@ -30,7 +31,7 @@ export function valoriAC(P, { adresa, ziua, nume, sector5 }) {
   pune(7, 2, 0, 'Nr.', [n1(v.nr), ziua(v.data)].filter(Boolean).join(' / ')); pune(7, 2, 1, 'Elaborator', [n1(v.proiectant), V('ac_sediu')].filter(Boolean).join(', '))
   pune(7, 3, 0, 'Proiectant autor', v.arhitect); pune(7, 3, 1, 'Nr. TNA', V('ac_tna')); pune(7, 3, 2, 'Ingineri', String(v.ac_ing || '').split('\n').map(n1).filter(Boolean).join('; '))
   VERIF.forEach((k, i) => { pune(8, 2 + i, 0, '', V('ac_v_' + k)); pune(8, 2 + i, 1, 'Referat', V('ac_r_' + k)) })
-  pune(9, 1, 0, 'Valoarea lucr', V('ac_val_l')); pune(9, 1, 1, 'Valoarea ob', V('ac_val_o')); pune(9, 1, 2, 'Durata', V('ac_durata'))
+  pune(9, 1, 0, 'Valoarea lucr', mii(V('ac_val_l'))); pune(9, 1, 1, 'Valoarea ob', mii(V('ac_val_o'))); pune(9, 1, 2, 'Durata', V('ac_durata'))
   const an = String(val(CAMP.ac_anexe, P)).split('|').filter(Boolean).map(x => x[0]), ORD = 'abcde_fghijklmnopq'
   if (an.includes('e')) pune(10, 6, 0, 'avizele', String(val(CAMP.ac_avize, P)).split('\n').map(x => n1(x).replace(/^[-•]\s*/, '')).filter(Boolean), 1)
   pune(12, 1, 0, 'Data', ziua(v.ac_data)); pune(12, 1, 1, 'Solicitantul', nume)
@@ -49,7 +50,7 @@ export function valoriAC(P, { adresa, ziua, nume, sector5 }) {
   pune(17, 6, 0, 'Destinația', d('ace_fn', v.functiune)); pune(17, 6, 1, 'Funcțiuni', sec); pune(17, 6, 2, 'Regim', V('ac_rj')); pune(17, 6, 3, 'Zonă', V('ac_zf'))
   pune(17, 7, 0, 'Anul constr', V('ac_an')); pune(17, 7, 1, 'Anul ultimei', V('ac_renov')); pune(17, 7, 2, 'Durata', V('ac_viata'))
   pune(17, 8, 0, 'Regim', d('ace_regim', v.regim)); pune(17, 8, 1, 'Înălțimea la', d('ace_hc', v.h_cor)); pune(17, 8, 2, 'Înălțimea max', d('ace_hm', v.h_tot)); pune(17, 8, 3, 'Cota', pr ? v.cta : '', 1); pune(17, 8, 3, 'Cota', V('ac_ctn'), -1)
-  ;['c', 'd', 'u'].forEach((k, i) => pune(17, 10, i, 'Suprafa', doi(k))); pune(17, 10, 3, 'Volum', d('ace_vol', V('ac_vol')))
+  ;['c', 'd', 'u'].forEach((k, i) => pune(17, 10, i, 'Suprafa', doi(k))); pune(17, 10, 3, 'Volum', d('ace_vol', mii(V('ac_vol'))))
   pune(17, 12, 0, 'Sistem', d('ace_sis', V('ac_sis'))); pune(17, 12, 1, 'Material', d('ace_mat', V('ac_mat'))); pune(17, 12, 2, 'Clasa', [V('ac_rs'), V('ac_rs') && pr && V('ac_rsp')].filter(Boolean).join(' / '))
   pune(17, 14, 0, 'Acoperiș', d('ace_acop', V('ac_acop'))); pune(17, 14, 1, 'Învelitoare', d('ace_inv', V('ac_inv'))); pune(17, 14, 2, 'Finisaj', d('ace_fin', V('ac_fin'))); pune(17, 14, 3, 'Sistem', d('ace_inc', V('ac_inc')))
   pune(17, 16, 0, 'Nivel', d('ace_stab', V('ac_stab'))); pune(17, 16, 1, 'Număr', d('ace_util', V('ac_utiliz')))

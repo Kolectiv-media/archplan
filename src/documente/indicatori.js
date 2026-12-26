@@ -73,7 +73,7 @@ export async function excel(P) {
   D.getCell('A4').value = 'Teren cedat (mp)'; D.getCell('B4').value = n0(ind.ced)
   D.getCell('A5').value = 'POT și CUT se raportează la'; D.getCell('B5').value = ind.baza ? 'Terenul rămas după cedare' : 'Terenul inițial'
   D.getCell('B5').dataValidation = { type: 'list', allowBlank: false, formulae: ['"Terenul inițial,Terenul rămas după cedare"'] }
-  D.getCell('A6').value = 'Suprafața de calcul (mp)'; D.getCell('B6').value = f('IF(B5="Terenul rămas după cedare",B3-B4,B3)', I.Sb)
+  D.getCell('A6').value = 'Suprafața de calcul (mp)'; D.getCell('B6').value = f('IF(B3="","",IF(B5="Terenul rămas după cedare",B3-B4,B3))', I.Sb)
   ;['B3', 'B4', 'B5'].forEach(c => { D.getCell(c).font = INTRARE }); ['B3', 'B4', 'B6'].forEach(c => { D.getCell(c).numFmt = '#,##0.00' })
   const h = D.getRow(8); h.values = ['Construcția', 'Situația', 'Arie construită (mp)', 'Arie desfășurată pentru CUT (mp)', 'Regim de înălțime', 'Înălțime (m)']; cap(h)
   const a = 9, z = a + Math.max(ind.c.length + 5, 10) - 1
@@ -100,11 +100,11 @@ export async function excel(P) {
   const F = {
     pot: [gz(`${T0}=""`, `B${L.ac}/${T0}*100`), null, null, gz(`OR(${T0}="",E${L.ac}=0)`, `E${L.ac}/${Sx}*100`)],
     cut: [gz(`${T0}=""`, `B${L.ad}/${T0}`), null, null, gz(`OR(${T0}="",E${L.ad}=0)`, `E${L.ad}/${Sx}`)],
-    ac: [col('C', PAST, DES), gz(`C${L.pot}=""`, `C${L.pot}*${Sx}/100`), gz(`D${L.pot}=""`, `D${L.pot}*${Sx}/100`), col('C', NOUA, PAST)],
-    ad: [col('D', PAST, DES), gz(`C${L.cut}=""`, `C${L.cut}*${Sx}`), gz(`D${L.cut}=""`, `D${L.cut}*${Sx}`), col('D', NOUA, PAST)],
+    ac: [col('C', PAST, DES), gz(`OR(${T0}="",C${L.pot}="")`, `C${L.pot}*${Sx}/100`), gz(`OR(${T0}="",D${L.pot}="")`, `D${L.pot}*${Sx}/100`), col('C', NOUA, PAST)],
+    ad: [col('D', PAST, DES), gz(`OR(${T0}="",C${L.cut}="")`, `C${L.cut}*${Sx}`), gz(`OR(${T0}="",D${L.cut}="")`, `D${L.cut}*${Sx}`), col('D', NOUA, PAST)],
     h: [gz(`${maxH(NOUA)}=0`, maxH(NOUA)), null, null, gz(`${maxH(DES)}=0`, maxH(DES))],
     vp: [VE && gz(`OR(${T0}="",${VE}="")`, `${VE}/${T0}*100`), null, null, gz(`OR(${T0}="",E${L.vm}="")`, `E${L.vm}/${Sx}*100`)],
-    vm: [VE && gz(`${VE}=""`, VE), gz(`C${L.vp}=""`, `C${L.vp}*${Sx}/100`), gz(`D${L.vp}=""`, `D${L.vp}*${Sx}/100`), null] }
+    vm: [VE && gz(`${VE}=""`, VE), gz(`OR(${T0}="",C${L.vp}="")`, `C${L.vp}*${Sx}/100`), gz(`OR(${T0}="",D${L.vp}="")`, `D${L.vp}*${Sx}/100`), null] }
   I.R.forEach((r, i) => {
     const q = 6 + i, w = K.getRow(q), x = [r.ex, r.vig, r.nou, r.rez]; w.getCell(1).value = r.l; w.getCell(1).font = { bold: true }
     x.forEach((y, k) => { const c = w.getCell(k + 2), fo = F[r.k]?.[k]; c.value = fo ? f(fo, ['ac', 'ad'].includes(r.k) && k === 3 && !isFinite(y) ? 0 : y) : r.txt ? (y || null) : isFinite(y) ? y : null; if (!r.txt && r.k !== 'pk') c.numFmt = '#,##0.00' })

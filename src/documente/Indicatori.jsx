@@ -10,7 +10,9 @@ const NUME = { ...Object.fromEntries(VIG.map(x => [x[0], x[1]])), u_adm: 'Utiliz
 
 export default function Indicatori({ P, schimba, stare, inapoi, T, inp, btn, card, mic }) {
   const [mod, setMod] = useState('vig'), [text, setText] = useState(''), [gasit, setGasit] = useState(null), [msg, setMsg] = useState('')
-  const v = P.v, ind = P.ind, I = indicatori(P)
+  const v = P.v, ind = P.ind
+  // suprafața scrisă în altă parte a proiectului se folosește aici doar după confirmare
+  const veche = String(v.s_teren ?? '').trim() && !ind.st ? v.s_teren : '', Q = veche ? { ...P, v: { ...v, s_teren: '' } } : P, I = indicatori(Q)
   const pune = (k, x) => schimba(n => { n.v[k] = x })
   // utilizările noi se scriu în regulament, dar nu îl adaugă singure în memoriul PUD
   const puneR = (k, x) => schimba(n => { if (n.v.p_rlu === undefined) n.v.p_rlu = areRlu(n.v); n.v[k] = x })
@@ -21,7 +23,7 @@ export default function Indicatori({ P, schimba, stare, inapoi, T, inp, btn, car
   const grila = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', columnGap: 12 }
   const nf = x => isFinite(x) ? x.toLocaleString('ro-RO', { maximumFractionDigits: 2 }) : '–'
 
-  const Bl = bilant(P), tot = k => Bl.reduce((t, b) => t + (num(b[k]) || 0), 0), gresit = k => isFinite(I.S) && Bl.some(b => !b.con && num(b[k]) > 0) && Math.abs(tot(k) - I.S) > 1
+  const Bl = bilant(Q), tot = k => Bl.reduce((t, b) => t + (num(b[k]) || 0), 0), gresit = k => isFinite(I.S) && Bl.some(b => !b.con && num(b[k]) > 0) && Math.abs(tot(k) - I.S) > 1
   const treci = () => {
     const nou = { p_pot: I.R[0].rez, p_cut: I.R[1].rez, p_h: I.R[4].rez }, sch = Object.entries(nou).filter(([k, x]) => isFinite(x) && String(v[k] || '').trim() && Math.abs(num(v[k]) - x) > 0.005)
     if (sch.length && !window.confirm('Noua reglementare are deja alte valori pentru POT, CUT sau înălțime. Le înlocuiești cu cele rezultate din proiect?')) return
@@ -33,7 +35,7 @@ export default function Indicatori({ P, schimba, stare, inapoi, T, inp, btn, car
   const descarca = async () => {
     setMsg('Pregătesc fișierul…')
     try {
-      const b = await excel(P), a = document.createElement('a'); a.href = URL.createObjectURL(b)
+      const b = await excel(Q), a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = [v.nr, 'Indicatori urbanistici'].filter(Boolean).join(' - ').replace(/[^\w .-]/g, ' ') + '.xlsx'
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); setMsg('Fișier descărcat')
     } catch (e) { console.error('xlsx:', e); setMsg('Fișierul nu a putut fi creat. Încearcă din nou') }
@@ -62,7 +64,11 @@ export default function Indicatori({ P, schimba, stare, inapoi, T, inp, btn, car
             {Object.keys(gasit.g).length > 0 && <><p style={{ ...mic, margin: '8px 0' }}>Compară cu documentul înainte să le folosești.</p><button onClick={() => { schimba(n => { Object.assign(n.v, gasit.g) }); setGasit(null); setText('') }} style={btn(true)}>Completează cu aceste valori</button></>}
           </div>}
         </div>
-        <div style={grila}>{VIG.map(x => camp(...x))}</div>
+        <div style={grila}>{VIG.map(x => x[0] !== 's_teren' ? camp(...x) : rand('i-s_teren', x[1], <>
+          <input id="i-s_teren" inputMode="decimal" value={veche ? '' : v.s_teren ?? ''} onChange={e => schimba(n => { n.v.s_teren = e.target.value; n.ind.st = !!e.target.value.trim() })} style={inp} />
+          {veche && <div role="status" style={{ marginTop: 6 }}><div style={{ fontSize: 13, color: T.amber, marginBottom: 6 }}>În datele proiectului este scris {veche} mp. E corect?</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => schimba(n => { n.ind.st = true })} style={btn()}>Folosește</button>
+              <button onClick={() => window.confirm(`Ștergi ${veche} mp din proiect? Dispare și din cererile și memoriile lui.`) && schimba(n => { n.v.s_teren = '' })} style={btn()}>Șterge din proiect</button></div></div>}</>))}</div>
         {sub('Ce este admis acum')}{UTIL.map(([k, l]) => zona('u_' + k, l, pune))}
         <button onClick={() => { setMod('nou'); window.scrollTo?.(0, 0) }} style={btn(true)}>Continuă: Propus</button></>}
 
@@ -78,7 +84,7 @@ export default function Indicatori({ P, schimba, stare, inapoi, T, inp, btn, car
         <p style={mic}>La aria desfășurată scrie doar ce intră în calculul CUT, de obicei fără subsoluri tehnice sau de parcare.</p>
         {isFinite(I.R[0].rez) && <div style={{ ...card, margin: '14px 0' }}><div style={{ fontSize: 17, fontWeight: 700 }}>POT {nf(I.R[0].rez)} %, CUT {nf(I.R[1].rez)}</div>
           <button onClick={treci} style={{ ...btn(), marginTop: 10 }}>Folosește-le în noua reglementare</button>{msg && <div role="status" style={{ ...mic, marginTop: 6 }}>{msg}</div>}</div>}
-        {!isFinite(I.S) && <p style={{ color: T.amber, fontSize: 14 }}>Scrie suprafața terenului la „În vigoare”, ca să se calculeze POT și CUT.</p>}
+        {!isFinite(I.S) && <p style={{ color: T.amber, fontSize: 14 }}>{veche ? 'Confirmă' : 'Scrie'} suprafața terenului la „În vigoare”, ca să se calculeze POT și CUT.</p>}
         {sub('Noua reglementare, valori maxime')}
         <div style={grila}>{camp('p_pot', 'POT maxim (%)', 1)}{camp('p_cut', 'CUT maxim', 1)}{camp('p_rh', 'Regim de înălțime maxim')}{camp('p_h', 'Înălțime maximă (m)', 1)}{camp('p_ral', 'Retragere față de aliniament')}{camp('p_rlat', 'Retrageri laterale')}{camp('p_rsp', 'Retragere posterioară')}
           {rand('i-verde', 'Spațiu verde minim (%)', <input id="i-verde" inputMode="decimal" value={ind.verde} onChange={e => schimba(n => { n.ind.verde = e.target.value })} style={inp} />)}</div>

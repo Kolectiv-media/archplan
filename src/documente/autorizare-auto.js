@@ -52,7 +52,7 @@ export const AUTO = {
     return [...r].join('|')
   },
   proiect: ({ v }) => desf(v) ? 'autorizarea desființării' : interv(v) ? 'intervenții asupra clădirilor existente' : 'autorizarea construirii',
-  anexe: ({ v }) => ['a', 'b', 'c', 'd', 'e', ...(interv(v) && !desf(v) ? ['j'] : []), 'n', 'o', 'p', 'q'].map(k => k + ') ' + ANEXE_AC[k]).join('|'),
+  anexe: ({ v }) => ['a', 'b', 'c', 'd', 'e', ...(/mediu/i.test(T(v.avize)) ? ['f'] : []), ...(interv(v) && !desf(v) ? ['j'] : []), ...(!desf(v) && /nzeb/i.test(T(v.studii)) ? ['k'] : []), 'n', 'o', 'p', 'q'].map(k => k + ') ' + ANEXE_AC[k]).join('|'),
   avize: ({ v }) => T(v.avize),
   strada: ({ v }) => T(v.adresa).replace(/[\s,]+(?:nr\.?|numărul)\s*\d.*$/i, ''),
   denumire: ({ v }) => fp(desf(v) ? v.ace_fn : v.functiune),

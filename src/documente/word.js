@@ -13,18 +13,18 @@ export function docWord(D,B,P,titlu,cerere){
  for(const b of B){
   if(b.t==='h1')out.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun((b.n?b.n+' ':'')+b.s)]}));
   else if(b.t==='h2')out.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,shading:{type:D.ShadingType.CLEAR,color:'auto',fill:'DDDDDD'},children:[new D.TextRun(b.n+'  '+b.s)]}));
-  else if(b.t==='p')out.push(new D.Paragraph({alignment:D.AlignmentType.JUSTIFIED,spacing:{after:120,line:288},children:b.r.flatMap(r=>r.s.split('\n').map((s,i)=>i?new D.TextRun({text:s,break:1}):R({...r,s})))}));
+  else if(b.t==='p'){const L=[[]];b.r.forEach(r=>r.s.split('\n').forEach((s,i)=>{if(i)L.push([]);L[L.length-1].push({...r,s})}));const kn=B[B.indexOf(b)+1]?.t==='semn';L.forEach((l,i)=>out.push(new D.Paragraph({keepNext:kn,keepLines:kn,alignment:D.AlignmentType.JUSTIFIED,spacing:{after:i<L.length-1?40:120,line:288},children:l.map(r=>R(r))})))}
   else if(b.t==='pc')out.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:100},children:b.r.map(r=>R(r))}));
   else if(b.t==='chk')b.items.forEach(x=>out.push(new D.Paragraph({spacing:{after:30},indent:{left:240},children:[new D.TextRun({text:(x.on?'☒ ':'☐ ')+x.s,bold:x.on})]})));
   else if(b.t==='ul')b.rows.forEach(s=>out.push(new D.Paragraph({numbering:{reference:'l',level:0},spacing:{after:60},children:[new D.TextRun(s)]})));
   else if(b.t==='kv'){const c=[3400,W-3400];out.push(tab(c,b.rows.map(([l,r])=>rd([cel([{s:l}],c[0],{fill:'F4F4F4'}),cel(r,c[1],{bold:true})]))),sp())}
-  else if(b.t==='tab'){const c=b.w.map(x=>Math.floor(W*x/100));out.push(tab(c,[rd(b.cap.map((s,i)=>cel([{s}],c[i],{fill:'DDDDDD',bold:true})),{tableHeader:true}),...b.rows.map(q=>rd(q.map((x,i)=>cel(typeof x==='string'?[{s:x}]:x,c[i]))))]),sp())}
+  else if(b.t==='tab'){const c=b.w.map(x=>Math.floor(W*x/100));out.push(tab(c,[rd(b.cap.map((s,i)=>cel([{s}],c[i],{kn:1,fill:'DDDDDD',bold:true})),{tableHeader:true}),...b.rows.map((q,k)=>rd(q.map((x,i)=>cel(typeof x==='string'?[{s:x}]:x,c[i],{kn:b.rows.length<15&&k<b.rows.length-1}))))]),sp())}
   else if(b.t==='niv'){const c=[4700,2900,W-7600],rs=[rd([cel([{s:'Încăpere'}],c[0],{kn:1,fill:'BFBFBF',bold:true}),cel([{s:'Pardoseală'}],c[1],{kn:1,fill:'BFBFBF',bold:true}),cel([{s:'Arie utilă (mp)'}],c[2],{kn:1,fill:'BFBFBF',bold:true,right:1})],{tableHeader:true})];
    b.rows.forEach((n,i)=>{const f=CULNIV[i%5];rs.push(rd([cel([{s:n.n}],W,{kn:1,span:3,fill:f,bold:true})]));
     (n.inc.length?n.inc:[{n:'',a:''}]).forEach(x=>rs.push(rd([cel([x.n?{s:x.n}:{s:'[de completat: încăperi]',m:1}],c[0]),cel([{s:x.p||''}],c[1]),cel([{s:x.a?fmt(num(x.a)):''}],c[2],{right:1})])));
     rs.push(rd([cel([{s:'Total arie utilă, '+n.n.toLowerCase()}],c[0]+c[1],{span:2,right:1,fill:f}),cel([{s:fmt(n.tot)}],c[2],{right:1,fill:f,bold:true})]))});
    rs.push(rd([cel([{s:'Total arie utilă'}],c[0]+c[1],{span:2,right:1,fill:'F6D55C',bold:true}),cel([{s:fmt(b.tot)}],c[2],{right:1,fill:'F6D55C',bold:true})]));out.push(tab(c,rs),sp())}
-  else if(b.t==='semn')out.push(new D.Paragraph({spacing:{before:700},keepNext:true,children:[new D.TextRun('Întocmit,')]}),new D.Paragraph({children:b.r.map(r=>R(r,{bold:true}))}));
+  else if(b.t==='semn')out.push(new D.Paragraph({spacing:{before:360},keepNext:true,children:[new D.TextRun('Întocmit,')]}),new D.Paragraph({children:b.r.map(r=>R(r,{bold:true}))}));
  }
  const h=(o)=>({font:F,bold:true,color:'000000',...o}),gri={type:D.ShadingType.CLEAR,color:'auto',fill:'E8E8E8'};
  const adr=[P.v.adresa,P.v.localitate,P.v.judet&&'județul '+P.v.judet].filter(Boolean).join(', ');

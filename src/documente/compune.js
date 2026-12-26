@@ -27,7 +27,7 @@ export function suprafete(P){
 function compozitor(P){
  const V=P.v,C=calc(P),B=[];let n1=0,n2=0,ph=[];
  const are=id=>V[id]!=null&&String(V[id]).trim()!=='';
- const val=id=>{const f=CAMP[id],x=String(V[id]).trim();return f.k==='date'?zi(x):x.replace(/[.;\s]+$/,'')};
+ const val=id=>{const f=CAMP[id],x=String(V[id]).trim();return f.k==='date'?zi(x):f.k==='num'&&/^\d{4,}$/.test(x)?(+x).toLocaleString('ro-RO'):x.replace(/[.;\s]+$/,'')};
  const gol=l=>({s:`[de completat: ${l}]`,m:1});
  const tok=id=>are(id)?{s:val(id)}:gol(CAMP[id].l.replace(/ \(.*?\)$/,''));
  // o fraza dispare daca ii lipseste un camp optional; un camp obligatoriu lipsa ramane marcat
@@ -177,7 +177,7 @@ function vecinatati(P,pune,gol,ret=1){pune({t:'tab',cap:['Latura','Vecinătate',
 /* ── Memoriul PUD / PUZ și regulamentul aferent ──
    Proiectele noi urmează structura din anexele 4 și 5 la Ordinul MDLPA 1.022/2026; cele începute înainte de 25.08.2026 păstrează forma veche */
 function urbanism(P){
- const{V,are,gol,tok,pune,H1,H2,p,et,kv,lista,X,lim,val,gata}=compozitor(P),st=num(V.s_teren),F=V.p_fel||'PUD',pot=num(V.p_pot),cut=num(V.p_cut),nou=V.p_regim!==VECHI,puz=F==='PUZ',cuRlu=areRlu(V);
+ const{V,are,gol,tok,pune,H1,H2,p,et,kv,lista,X,lim,val,gata}=compozitor(P),st=num(V.s_teren),F=V.p_fel||'PUD',pot=num(V.p_pot),cut=num(V.p_cut),nou=V.p_regim!==VECHI,puz=F==='PUZ',cuRlu=areRlu(V),ced=P.ind?.baza?num(P.ind.ced)||0:0,sb=st-ced;
  const nume=puz?'Plan urbanistic zonal':nou?'Proiect urbanistic de detaliu':'Plan urbanistic de detaliu';
  const borderou=titlu=>{H1('Borderou',nou);H2('Piese scrise');pune({t:'ul',rows:[titlu,...(cuRlu?['Regulament local de urbanism aferent '+F]:[])]});H2('Piese desenate');lista('p_planse');H2('Colectiv de elaborare');et('Șef de proiect','p_sef');if(are('p_colectiv'))lista('p_colectiv')};
  const recunoastere=()=>{
@@ -190,9 +190,9 @@ function urbanism(P){
  const retrageri=()=>kv([['Retragere față de aliniament','{p_ral}'],['Retrageri laterale','{p_rlat}'],['Retragere posterioară','{p_rsp}']]);
  const indicatori=()=>{
  pune({t:'tab',cap:['Indicator','Admis prin documentația în vigoare','Propus'],w:[40,33,27],rows:[
-  ['Suprafața reglementată',[{s:'–'}],X(st,' mp','suprafața')],['POT',lim('pot_max',' %'),[are('p_pot')?{s:fmt(pot)+' %'}:tok('p_pot')]],['CUT',lim('cut_max',''),[are('p_cut')?{s:fmt(cut)}:tok('p_cut')]],
-  ['Arie construită maximă',[{s:'–'}],X(st*pot/100,' mp','arie construită')],['Arie desfășurată maximă',[{s:'–'}],X(st*cut,' mp','arie desfășurată')],
-  ['Regim de înălțime',lim('regim_max',''),[tok('p_rh')]],['Înălțime maximă (m)',lim('h_max',''),[tok('p_h')]],['Spații verzi',lim('verde_min',' %'),are('p_verde')&&st?[{s:fmt(num(V.p_verde))+' mp ('+fmt(num(V.p_verde)/st*100)+' %)'}]:[tok('p_verde')]],
+  ['Suprafața reglementată',[{s:'–'}],X(st,' mp','suprafața')],...(ced?[['Suprafața de calcul, după cedarea terenului',[{s:'–'}],X(sb,' mp','suprafața')]]:[]),['POT',lim('pot_max',' %'),[are('p_pot')?{s:fmt(pot)+' %'}:tok('p_pot')]],['CUT',lim('cut_max',''),[are('p_cut')?{s:fmt(cut)}:tok('p_cut')]],
+  ['Arie construită maximă',[{s:'–'}],X(sb*pot/100,' mp','arie construită')],['Arie desfășurată maximă',[{s:'–'}],X(sb*cut,' mp','arie desfășurată')],
+  ['Regim de înălțime',lim('regim_max',''),[tok('p_rh')]],['Înălțime maximă (m)',lim('h_max',''),[tok('p_h')]],['Spații verzi',lim('verde_min',' %'),are('p_verde')&&st?[{s:fmt(num(V.p_verde))+' mp ('+fmt(num(V.p_verde)/sb*100)+' %)'}]:[tok('p_verde')]],
   ...(are('p_loturi')?[['Număr de loturi',[{s:'–'}],[tok('p_loturi')]]]:[])]});
 };
  const bilant=()=>{
@@ -301,10 +301,10 @@ export function verificari(doc,P,azi=new Date()){
   if(P.imob.length)w('Formularul cere câte o anexă tehnică pentru fiecare imobil. Aici se completează cea pentru imobilul 1');
   if(V.c_incadrare==='lucrări inginerești')w('Punctele 10-13, pentru lucrări inginerești, rămân de completat în Word')}
  if(doc==='memcu'&&V.c_operatie!=='DESFIINȚARE'){if(st&&n('cu_sc')>st)e('Aria construită este mai mare decât terenul');if(n('cu_sd')<n('cu_sc'))e('Aria desfășurată este mai mică decât cea construită')}
- if(doc==='pud'){
+ if(doc==='pud'){const sb=st-(P.ind?.baza?num(P.ind.ced)||0:0);
   const cmp=(a,b,t)=>{if(isFinite(a)&&isFinite(b))a<=b+1e-9?o(`${t} se încadrează în limita de ${fmt(b)}`):e(`${t}: ${fmt(a)} depășește limita de ${fmt(b)} din documentația în vigoare`)};
   cmp(n('p_pot'),n('pot_max'),'POT');cmp(n('p_cut'),n('cut_max'),'CUT');cmp(n('p_h'),n('h_max'),'Înălțimea');
-  if(st&&n('p_verde')&&isFinite(n('verde_min')))n('p_verde')/st*100+1e-9>=n('verde_min')?o('Spațiul verde respectă minimul cerut'):e(`Spațiul verde este ${fmt(n('p_verde')/st*100)} %, sub minimul de ${V.verde_min} %`);
+  if(st&&n('p_verde')&&isFinite(n('verde_min')))n('p_verde')/sb*100+1e-9>=n('verde_min')?o('Spațiul verde respectă minimul cerut'):e(`Spațiul verde este ${fmt(n('p_verde')/sb*100)} %, sub minimul de ${V.verde_min} %`);
   const nou=V.p_regim!==VECHI,pud=V.p_fel!=='PUZ';
   if(nou&&pud&&n('p_loturi')>12)e('Noul Cod permite prin PUD o parcelare de cel mult 12 loturi (art. 82). Verifică dacă e nevoie de PUZ');
   if(nou&&pud)w('După noul Cod, PUD se aprobă prin dispoziția primarului, nu prin HCL (art. 85)');
