@@ -28,7 +28,7 @@ export default function Profil({ P, schimba, stare, inapoi, T, inp, btn, card, m
   const pune = f => { setMsg(''); schimba(n => f(n.prof[j])) }, R = useMemo(() => D && profil(D), [D])
   const adauga = () => { schimba(n => { n.prof.push(profilNou(n.prof.length + 1)) }); setI(L.length) }
   const cap = <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}><button onClick={inapoi} style={btn()}>Toate memoriile</button><div style={{ flex: '1 1 200px' }}><div style={{ fontSize: 17, fontWeight: 700 }}>Profile stradale</div><div role="status" style={mic}>{stare}</div></div></div>
-  if (!D) return <div style={{ padding: 16, maxWidth: 900, color: T.text }}>{cap}<p style={{ fontSize: 15 }}>Alcătuiești strada din elemente, de la stânga la dreapta, și descarci profilul cotat, la scară, ca imagine PNG.</p><button onClick={adauga} style={btn(true)}>Creează un profil</button></div>
+  if (!D) return <div style={{ padding: 16, maxWidth: 900, color: T.text }}>{cap}<p style={{ fontSize: 15 }}>Alcătuiești strada din elemente, de la stânga la dreapta, și descarci profilul cotat, la scară, ca imagine PNG sau desen DWG.</p><button onClick={adauga} style={btn(true)}>Creează un profil</button></div>
   const rand = (id, l, x, h) => <div key={id} style={{ marginBottom: 14 }}><label htmlFor={id} style={{ display: 'block', fontSize: 14, fontWeight: 600, marginBottom: 5 }}>{l}</label>{x}{h && <div style={{ ...mic, marginTop: 4 }}>{h}</div>}</div>
   const camp = (k, l, o = {}) => rand('ps-' + k, l, <input id={'ps-' + k} inputMode={o.nr ? 'decimal' : undefined} value={D[k]} placeholder={o.p} onChange={e => pune(p => { p[k] = e.target.value })} style={inp} />, o.h)
   const sel = (k, l, o) => rand('ps-' + k, l, <select id={'ps-' + k} value={D[k]} onChange={e => pune(p => { p[k] = e.target.value })} style={inp}>{o.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>)
@@ -37,10 +37,10 @@ export default function Profil({ P, schimba, stare, inapoi, T, inp, btn, card, m
   const mic2 = { ...btn(), padding: 0, width: 44, flex: 'none' }, chei = [...new Set(D.el.map(e => cheieStrat(e.t)))].filter(k => NUME_STRAT[k]), gresite = D.el.filter(e => !(nr(e.w) > 0)).length
   const pc = D.el.findIndex(e => ELEMENTE[e.t].car), uc = D.el.map(e => !!ELEMENTE[e.t].car).lastIndexOf(true), intre = D.el.some((e, k) => k > pc && k < uc && pc >= 0 && !ELEMENTE[e.t].car)
   const model = m => { if (D.el.length && !window.confirm('Înlocuiești elementele acestui profil?')) return; pune(p => { p.el = MODELE[m].map(e => ({ ...e })) }) }
-  const descarca = async () => {
-    setMsg('Pregătesc imaginea…')
-    try { const b = await png(R), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = [P.v.nr, 'Profil transversal', D.strada || D.nume].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); setMsg('Imagine descărcată') }
-    catch (e) { console.error('png:', e); setMsg('Imaginea nu a putut fi creată. Încearcă din nou') }
+  const descarca = async tip => {
+    setMsg(tip === 'dwg' ? 'Pregătesc desenul DWG…' : 'Pregătesc imaginea…'); await new Promise(q => setTimeout(q, 30))
+    try { const b = tip === 'dwg' ? (await import('./dwg.js')).dwg(R) : await png(R), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = [P.v.nr, 'Profil transversal', D.strada || D.nume].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ') + '.' + tip; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); setMsg(tip === 'dwg' ? 'Desen DWG descărcat' : 'Imagine descărcată') }
+    catch (e) { console.error(tip + ':', e); setMsg('Fișierul nu a putut fi creat. Încearcă din nou') }
   }
   return (
     <div style={{ padding: 16, maxWidth: 900, color: T.text }}><style>{fata(fontR, fontB)}</style>{cap}
@@ -48,7 +48,7 @@ export default function Profil({ P, schimba, stare, inapoi, T, inp, btn, card, m
       {R ? <div role="img" aria-label="Previzualizarea profilului" style={{ background: '#fff', borderRadius: 4, overflow: 'hidden', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: R.svg('').replace(/width="\d+" height="\d+" font-family/, 'width="100%" style="display:block;height:auto" font-family') }} /> : <div style={{ ...card, ...mic }}>Adaugă cel puțin un element cu lățime.</div>}
       {R && <><div style={{ fontSize: 15, margin: '10px 0' }}><b>{latime(D).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m</b> în total, scara 1:{R.scara}, foaie {R.foaie[0] > 400 ? 'A3' : 'A4'}</div>
         {!R.incape && <p style={{ fontSize: 14, color: T.amber }}>La scara aleasă desenul nu încape bine pe foaie. Alege o scară mai mică sau „Automată”.</p>}
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><button onClick={descarca} style={btn(true)}>Descarcă PNG</button><span role="status" style={mic}>{msg}</span></div></>}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><button onClick={() => descarca('png')} style={btn(true)}>Descarcă PNG</button><button onClick={() => descarca('dwg')} style={btn(true)}>Descarcă DWG</button><span role="status" style={mic}>{msg}</span></div><div style={{ ...mic, marginTop: 6 }}>Fișierul DWG este desenat în metri, cu originea în axul străzii și layere separate.</div></>}
 
       {sub('Elementele, de la stânga la dreapta')}
       {gresite > 0 && <p style={{ fontSize: 14, color: T.amber, margin: '0 0 10px' }}>{gresite === 1 ? 'Un element nu are' : `${gresite} elemente nu au`} lățime și nu apare în desen.</p>}

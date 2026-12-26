@@ -37,7 +37,9 @@ function deseneaza(D, scara, FO) {
   const pc = (isFinite(nr(D.panta)) ? nr(D.panta) : 2.5) / 100, pt = (isFinite(nr(D.pt)) ? nr(D.pt) : 1) / 100, B = .15
   const hc = m => -Math.abs(Math.min(cb, Math.max(ca, m)) - ax) * pc, st = are ? hc(ca) : 0, dr = are ? hc(cb) : 0, hs = m => m <= ca ? st + (are ? B : 0) + (ca - m) * pt : dr + (are ? B : 0) + (m - cb) * pt
   const H = (e, m) => e.t === 'mediana' ? hc(m) + B : e.car ? hc(m) : e.jos ? (m <= ca ? st : dr) : hs(m)
-  const F1 = [], F2 = [], F3 = [], N = '#1a1a1a', GR = '#8a8d91'
+  // zona devine layer în fișierul DWG
+  let zona = 'TEREN'; const strat = () => { const L = []; L.push = q => Array.prototype.push.call(L, `<g data-l="${zona}">${q}</g>`); return L }
+  const F1 = strat(), F2 = strat(), F3 = strat(), N = '#1a1a1a', GR = '#8a8d91'
   const pol = (L, P, fill, sw = .25, c = N) => L.push(`<path d="M${P.map(q => r2(X(q[0])) + ' ' + r2(Y(q[1]))).join('L')}Z" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`)
   const lin = (x1, y1, x2, y2, sw = .2, c = N, d) => F3.push(`<path d="M${r2(x1)} ${r2(y1)}L${r2(x2)} ${r2(y2)}" stroke="${c}" stroke-width="${sw}" fill="none"${d ? ` stroke-dasharray="${d}"` : ''}/>`)
   const text = (tx, ty, s, o = {}) => F3.push(`<text x="${r2(tx)}" y="${r2(ty)}" font-size="${o.s || 3}" text-anchor="${o.a || 'middle'}" fill="${o.c || N}"${o.b ? ' font-weight="700"' : ''}${o.r ? ` transform="rotate(${o.r} ${r2(tx)} ${r2(ty)})"` : ''} stroke="#fff" stroke-width=".9" stroke-linejoin="round" paint-order="stroke">${esc(s)}</text>`)
@@ -53,6 +55,7 @@ function deseneaza(D, scara, FO) {
   sol(-ext, 0, h0, h0, .1); sol(W, W + ext, hW, hW, .1); lin(X(-ext), Y(h0), X(0), Y(h0), .5); lin(X(W), Y(hW), X(W + ext), Y(hW), .5)
   const adanc = {}
   const pune = (e, cheie, a, b, seg) => { const S = straturi(D, cheie), g = S.reduce((t, s) => t + (s.g > 0 ? s.g : 10) / 100, 0); for (const [p, q] of seg) sol(p, q, H(e, p), H(e, q), g); let d = 0; for (const s of S) { const t = (s.g > 0 ? s.g : 10) / 100; for (const [p, q] of seg) pol(F2, [[p, H(e, p) - d], [q, H(e, q) - d], [q, H(e, q) - d - t], [p, H(e, p) - d - t]], umple(s.m), .2); d += t } adanc[cheie] = Math.max(adanc[cheie] || 0, g); if (S.length) note.push({ cheie, a, b, e, S }) }
+  zona = 'STRATURI'
   if (are) { // carosabilul este o singură structură, evazată la bază
     const S = straturi(D, 'carosabil'), oc = { car: 1 }, h = hc; let d = 0
     pol(F1, [[ca - .45, st - .1], [ax, -.1], [cb + .45, dr - .1], [cb + .75, dr - gc - .2], [ax, -gc - .2], [ca - .75, st - gc - .2]], 'url(#psol)', 0, 'none')
@@ -67,12 +70,14 @@ function deseneaza(D, scara, FO) {
       else pune(e, e.t, a, b, [[a, b]])
       if (e.t === 'verde') F2.push(iarba(e)) } if (e.t === 'mediana') F2.push(iarba(e)) }
   function iarba(e) { let d = ''; for (let m = e.a + .18, i = 0; m < e.b - .12; m += 1.1 / k, i++) d += `M${r2(X(m))} ${r2(Y(H(e, m)))}l${(i % 3 - 1) * .35} -${r2(1 + i * 7 % 4 * .25)}`; return `<path d="${d}" stroke="#4d8f4d" stroke-width=".22" fill="none"/>` }
+  zona = 'BORDURI'
   // borduri: mari la carosabil, mici între trotuar, pistă, spațiu verde și la limită
   const BM = [], bordura = (m, s, h, l, t, jos) => { pol(F2, [[m - s * .02, h - t + .02], [m + s * (l + .1), h - t + .02], [m + s * (l + .1), h - t - .12], [m - s * .1, h - t - .12], [m - s * .1, h - t + .08], [m, h - t + .08]], 'url(#psc)', .22); pol(F2, [[m, h], [m + s * l, h], [m + s * l, h - t], [m, h - t]], '#8f9296', .28); BM.push({ m: m + s * l / 2, h: h - t / 2, mare: jos }) }
   if (are) { if (ci > 0 && !E[ci - 1].jos) bordura(ca, -1, st + B, .15, .3, 1); if (cj < E.length - 1 && !E[cj + 1].jos) bordura(cb, 1, dr + B, .15, .3, 1) }
   const tare = t => ['trotuar', 'bici', 'siguranta'].includes(t)
   for (let i = 0; i <= E.length; i++) { const p = E[i - 1], q = E[i]; if (p?.car || q?.car) continue; if (p && q ? p.t !== q.t && !p.jos && !q.jos : tare((p || q)?.t)) { const m = p ? p.b : q.a, e = p || q, s = q ? 1 : -1; bordura(m, s, H(e, m), .1, .2, 0) } }
 
+  zona = 'SILUETE'
   // siluete, în contur
   const GL = r2(.24 * 100 / k), GF = r2(.12 * 100 / k), sil = (m, h, d, c = '#55595e') => F2.push(`<g transform="translate(${r2(X(m))} ${r2(Y(h))}) scale(${r2(k * 100) / 10000})" fill="none" stroke="${c}" stroke-width="${GF}" stroke-linejoin="round" stroke-linecap="round">${d}</g>`)
   const tipuri = Object.keys(MASINI); let sp = 0, km = 0, nb = 0, na = 0
@@ -82,12 +87,14 @@ function deseneaza(D, scara, FO) {
     if (e.t === 'bici' && e.m >= .8) { const b = (q, i) => sil(e.a + e.m * q, H(e, e.a + e.m * q), biciclist(GF * 1.25, i)); if (e.m >= 2) { b(.27, 0); b(.74, 1) } else b(.64, nb++ % 2) }
     if ((e.t === 'banda' && e.m >= 2.2 || e.t === 'parcare' && e.m >= 1.9) && e.v !== 'fara') { const t = MASINI[e.v] ? e.v : tipuri[km++ % 4]; sil(c, H(e, c), masina(t, e.t === 'parcare' ? c > ax : bn.length > 1 ? c > ax : true, GL, GF)) } }
 
+  zona = 'STALPI'
   // stâlpi de iluminat
   const stalp = (m, h, s) => { const x1 = X(m), y1 = Y(h), y2 = Y(h + HS), q = s * k / 20; F2.push(`<path d="M${r2(x1 - .7)} ${r2(y1)}V${r2(y2)}H${r2(x1 + .7)}V${r2(y1)}Z" fill="#fff" stroke="${N}" stroke-width=".25"/><path d="M${r2(x1)} ${r2(y2)}v-5l${r2(q * 9)} -3" fill="none" stroke="${N}" stroke-width=".7"/><path d="M${r2(x1 + q * 8)} ${r2(y2 - 7.200)}l${r2(q * 11)} -3.500q${r2(q * -2)} 5 ${r2(q * -11)} 3.500z" fill="#fff" stroke="${N}" stroke-width=".25"/>`); return [x1, y2, q] }
   const chem = (tx, ty, L, a, px, py) => { const w = Math.max(...L.map(s => lat(s, 3))) + 2, x2 = a === 'end' ? tx - w : tx + w; L.forEach((s, i) => text((tx + x2) / 2, ty + (i ? 4 : -1.2), s)); lin(x2, ty, tx, ty); lin(tx, ty, px, py); const u = Math.atan2(py - ty, px - tx); F3.push(`<path d="M${r2(px)} ${r2(py)}L${r2(px - 2.2 * Math.cos(u - .22))} ${r2(py - 2.2 * Math.sin(u - .22))}L${r2(px - 2.2 * Math.cos(u + .22))} ${r2(py - 2.2 * Math.sin(u + .22))}Z" fill="${N}"/>`) }
   const locS = d => { const L = d < 0 ? E.slice(0, are ? ci : E.length) : E.slice(cj + 1).reverse(), e = L.find(q => !q.jos && q.t !== 'bici') || null; return e && { m: d < 0 ? e.a + .16 : e.b - .16, h: H(e, d < 0 ? e.a : e.b) } }
   for (const [c, d] of [['stânga', -1], ['dreapta', 1]]) if (['ambele', c].includes(D.stalpi)) { const q = locS(d); if (!q) continue; const [x1, y2] = stalp(q.m, q.h, -d); const tx = x1 + d * 9; chem(tx, y2 + 14, [X0 < 58 ? 'Stâlp' : 'Stâlp de iluminat', 'proiectat'], d < 0 ? 'end' : 'start', x1 + d * .7, y2 + 21) }
 
+  zona = 'COTE'
   // pante, pe suprafață
   const sag = (m, d, v, l = 4) => { const xx = X(m), yy = Y(m > ca && m < cb ? hc(m) : hs(m)) - 1.6; F3.push(`<path d="M${r2(xx - d * l)} ${r2(yy)}H${r2(xx + d * l)}" stroke="${N}" stroke-width=".35"/><path d="M${r2(xx + d * l)} ${r2(yy)}l${-d * 2.4} -.7v1.4z" fill="${N}"/>`); text(xx, yy - 1, String(v).replace('.', ',') + ' %', { s: 2.5 }) }
   if (are) { const q = Math.max(.42, 6 / k); if (ax - ca > q * 1.6) sag(ax - q, -1, r2(pc * 100)); if (cb - ax > q * 1.6) sag(ax + q, 1, r2(pc * 100)) }
@@ -108,6 +115,7 @@ function deseneaza(D, scara, FO) {
   const y4 = are && D.ax !== false ? y3 - 9 : y3; cot(0, W, y4, '', ''); text(X(W / 2), y4 - 1.5, f(W) + ' m', { s: 3.6, b: 1 })
   for (const m of [0, W]) lin(X(m), y4, X(m), y1, .15, '#555')
 
+  zona = 'NOTE'
   // note cu straturile, legate prin linii
   const bz = Y(Math.min(st, dr, 0)) + (Math.max(.3, ...Object.values(adanc)) + .3) * k + 5, vaz = new Set(), NT = [], MN = 2.9
   for (const n of note) { if (vaz.has(n.cheie) || !n.S.length) continue; vaz.add(n.cheie); const c = n.cheie === 'carosabil' ? n.a + (n.b - n.a) * .3 : (n.a + n.b) / 2, h = n.e ? H(n.e, c) : hc(c); let d = 0; const pct = n.S.map(s => { const t = (s.g > 0 ? s.g : 10) / 100; d += t; return Y(h - d + t / 2) }); NT.push({ m: X(c), y: pct[0], pct, L: n.S.map(s => `${s.m}${s.g > 0 ? `, ${String(s.g).replace('.', ',')} cm` : ''}`) }) }
@@ -118,13 +126,14 @@ function deseneaza(D, scara, FO) {
   let best = asaza(0); for (let t = 1; t <= NT.length; t++) { const q = asaza(t); if (q.afara * 9 + q.jos < best.afara * 9 + best.jos - .01) best = q } const pus = best.P, yy = best.jos
   for (const p of pus) { p.L.forEach((s, i) => { text(p.a + 1.5, p.y0 + i * 4.6 + 3.4, s, { a: 'start', s: MN }); if (!p.gr || !i) lin(p.a, p.y0 + (i + 1) * 4.6, p.b, p.y0 + (i + 1) * 4.6, p.gr ? .35 : .18) }); lin(p.m, p.y, p.m, p.y0 + (p.gr ? 1 : p.L.length) * 4.6, p.gr ? .35 : .2); for (const q of p.pct) F3.push(`<circle cx="${r2(p.m)}" cy="${r2(q)}" r=".55" fill="${N}" stroke="#fff" stroke-width=".2"/>`) }
 
+  zona = 'AX'
   // axul, titlul, nota, chenarul
   if (are) { F2.push(`<path d="M${r2(X(ax))} ${r2(D.ax === false ? y2 - 4 : y3 - 4)}V${r2(Y(-gc) + 7)}" stroke="#d22" stroke-width=".35" stroke-dasharray="7 1.6 1.4 1.6"/>`); text(X(ax) - 1.2, Y(1.95) + 13, 'ax stradă', { r: -90, c: '#d22', s: 3.2, a: 'start' }) }
-  text(XC, jt, D.titlu || 'PROFIL TRANSVERSAL TIP', { s: 6.4, b: 1 }); text(XC, jt + 6.6, [D.strada, 'scara 1:' + scara].filter(Boolean).join(', '), { s: 4.2 })
+  zona = 'CHENAR'; text(XC, jt, D.titlu || 'PROFIL TRANSVERSAL TIP', { s: 6.4, b: 1 }); text(XC, jt + 6.6, [D.strada, 'scara 1:' + scara].filter(Boolean).join(', '), { s: 4.2 })
   const nota = String(D.nota || '').split('\n').filter(x => x.trim()); if (nota.length) { const b = HF - 18 - nota.length * 4.6; text(26, b, 'Notă', { a: 'start', s: 3.4, b: 1 }); nota.forEach((s, i) => text(26, b + 5 + i * 4.6, s, { a: 'start', s: 3.2 })) }
   const jos = nota.length ? HF - 27 - nota.length * 4.6 : HF - 14, incape = X0 > (areSp ? 46 : 34) && yy <= jos && best.afara === 0
-  const ch = `<path d="M20 10H${LF - 10}V${HF - 10}H20Z" fill="none" stroke="${N}" stroke-width=".9"/>`
+  const ch = `<path data-l="CHENAR" d="M20 10H${LF - 10}V${HF - 10}H20Z" fill="none" stroke="${N}" stroke-width=".9"/>`
   const pat = (id, w, h, c, extra = '') => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse" ${extra}>${c}</pattern>`
   const defs = pat('psol', 1.6, 1.6, '<rect width="1.6" height="1.6" fill="#eaf5ea"/><path d="M0 0L1.6 1.6M1.6 0L0 1.6" stroke="#5fa86a" stroke-width=".16"/>') + pat('psp', 4.2, 3.6, '<rect width="4.2" height="3.6" fill="#fff"/><path d="M.3 1.200q.3-1 1.400-.9t1 1.100-1.300.9-1.100-1.100zM2.500 2.700q.2-.9 1-.8t.5 1.100-1 .4zM.7 3q.5-.5 1-.1t-.3.500zM3 .6q.4-.4.8 0t-.3.500z" fill="none" stroke="#333" stroke-width=".18"/>') + pat('psb', 3.4, 3, '<rect width="3.400" height="3" fill="#fff"/><g fill="#a55"><circle cx=".6" cy=".7" r=".16"/><circle cx="2.300" cy="1.900" r=".18"/></g><g fill="#555"><circle cx="1.700" cy=".5" r=".12"/><circle cx="2.900" cy=".9" r=".14"/><circle cx="1" cy="2.200" r=".15"/><circle cx="3" cy="2.700" r=".1"/><circle cx="1.500" cy="1.400" r=".1"/></g>') + pat('psc', 1.5, 1.5, '<rect width="1.500" height="1.500" fill="#e4e4e4"/><path d="M0 1.500L1.500 0" stroke="#777" stroke-width=".16"/>') + pat('psn', 1.4, 1.2, '<rect width="1.400" height="1.200" fill="#fbf7ea"/><circle cx=".4" cy=".3" r=".1" fill="#998"/><circle cx="1.100" cy=".9" r=".1" fill="#998"/>') + pat('psv', 2.4, 2, '<rect width="2.400" height="2" fill="#e9dfcf"/><path d="M.3.5h.7M1.400 1.300h.7" stroke="#7a6245" stroke-width=".2"/>')
-  return { W, scara, incape, foaie: FO, svg: font => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LF} ${HF}" width="${LF}" height="${HF}" font-family="ProfilB,Barlow,Calibri,sans-serif"><defs>${font ? `<style>${font}</style>` : ''}${defs}</defs><rect width="${LF}" height="${HF}" fill="#fff"/>${F1.join('')}${F2.join('')}${F3.join('')}${ch}</svg>` }
+  return { W, scara, incape, foaie: FO, k, origine: [X(are ? ax : 0), G], svg: font => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LF} ${HF}" width="${LF}" height="${HF}" font-family="ProfilB,Barlow,Calibri,sans-serif"><defs>${font ? `<style>${font}</style>` : ''}${defs}</defs><rect width="${LF}" height="${HF}" fill="#fff"/>${F1.join('')}${F2.join('')}${F3.join('')}${ch}</svg>` }
 }

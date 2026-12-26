@@ -12,6 +12,7 @@
     "worker:dev": "cd workers/notify && wrangler dev"
   },
   "dependencies": {
+    "@node-projects/acad-ts": "^3.11.0",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "docx": "^8.5.0",
@@ -22,6 +23,7 @@
     "jspdf": "^2.5.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.446.0",
+    "polygon-clipping": "^0.15.7",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.15.1"
