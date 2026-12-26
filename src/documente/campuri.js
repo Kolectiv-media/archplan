@@ -2,6 +2,7 @@
 // k: tip control; r: obligatoriu; ty: doar pentru aceste tipuri; ex: doar la intervenții pe construcții existente;
 // cand: condiție; sug: text propus. În secțiuni, un text simplu trimite la un câmp definit în altă parte.
 import {AUTO,LUCRARI_AC,ANEXE_AC,UTIL_AC,areEx,interv} from './autorizare-auto.js';
+export const FOC_NOU='P 118/1-2025',FOC_VECHI='P 118-1999, proiect exceptat';
 export const TIPURI={locuinta:'Locuință',hala:'Hală',birouri:'Birouri',comercial:'Spațiu comercial / alt tip'};
 export const NOU='Construire nouă';
 const ARH=[
@@ -147,7 +148,9 @@ const ARH=[
  {id:'vecini_rel',l:'Relația cu proprietățile vecine',k:'area',r:1,h:'Vederi, umbrire, scurgerea apelor, calcane, acorduri',sug:'Apele pluviale sunt reținute sau dirijate în limita proprietății, fără scurgere către parcelele vecine'}]},
 {id:'cerinte',t:'Cerințe de calitate',f:[
  {id:'q_rez',l:'Rezistență mecanică și stabilitate',k:'area',r:1,sug:'Cerința este tratată în memoriul de rezistență. Soluția de arhitectură respectă alcătuirea structurală stabilită de proiectantul de specialitate'},
- {id:'foc_grad',l:'Grad de rezistență la foc',k:'text',r:1},
+ {id:'foc_reg',l:'Normativul de incendiu aplicat',k:'sel',o:[FOC_NOU,FOC_VECHI],v:FOC_NOU,h:'Cel din 1999 se folosește doar la proiectele exceptate, începute înainte de mai 2025'},
+ {id:'foc_nivel',l:'Nivel de stabilitate la incendiu',k:'text',r:1,cand:v=>v.foc_reg!==FOC_VECHI,h:'Se stabilește după tabelele 2 și 3 din P 118/1-2025. Nu este același lucru cu vechiul grad'},
+ {id:'foc_grad',l:'Grad de rezistență la foc',k:'text',r:1,cand:v=>v.foc_reg===FOC_VECHI},
  {id:'foc_risc',l:'Risc de incendiu',k:'text',r:1},
  {id:'foc_comp',l:'Compartimente de incendiu',k:'area',r:1,ty:['hala','birouri','comercial']},
  {id:'foc_evac',l:'Evacuare: persoane, căi, uși, lungimi',k:'area',r:1},
@@ -169,6 +172,10 @@ const ARH=[
 
 const PF='Persoană fizică',PJ='Firmă';
 export const VECHI='Începută înainte de 25.08.2026 (Legea nr. 350/2001)',NOUL='Nouă (Legea nr. 169/2026)';
+const RLU=['r_adm','r_cond','r_int','r_regim','r_gard','r_aspect','r_parc','r_verde','r_alte'];
+const nouUrb=v=>v.p_regim!==VECHI,pudNou=v=>nouUrb(v)&&v.p_fel!=='PUZ',puzNou=v=>nouUrb(v)&&v.p_fel==='PUZ';
+// La PUD nou, Ordinul 1.022/2026 nu cere regulament propriu: intră doar dacă e bifat sau dacă era deja completat
+export const areRlu=v=>!pudNou(v)||!!(v.p_rlu??RLU.some(k=>String(v[k]||'').trim()));
 const desf=v=>v.c_operatie==='DESFIINȚARE',propune=v=>!desf(v);
 // Grupele și ordinea din formularul oficial F_CU_04; textul din dreapta este cel din document, după casetă
 export const F_CU_04={
@@ -286,10 +293,12 @@ const ALTE=[
  {id:'p_colectiv',l:'Colectiv de elaborare (câte unul pe rând)',k:'area'},
  {id:'p_terenuri',l:'Terenurile: număr cadastral și suprafață (câte unul pe rând)',k:'area',r:1},
  's_teren','act',
+ {id:'p_delim',l:'Delimitarea zonei reglementate și a zonei studiate',k:'area',r:1,cand:puzNou},
  {id:'p_obiect',l:'Obiectul lucrării și solicitările temei-program',k:'area',r:1},
  {id:'p_surse',l:'Surse documentare și studii (câte unul pe rând)',k:'area',r:1},
- {id:'p_baza',l:'Baza legală (câte unul pe rând)',k:'area',r:1,h:'Verifică la fiecare proiect',sug:v=>v.p_regim===VECHI?'Legea nr. 350/2001 privind amenajarea teritoriului și urbanismul, cu modificările și completările ulterioare\nHG nr. 525/1996 pentru aprobarea Regulamentului general de urbanism\nOrdinul MDRT nr. 2701/2010, metodologia de informare și consultare a publicului':'Legea nr. 169/2026, Codul amenajării teritoriului, urbanismului și construcțiilor'}]},
+ {id:'p_baza',l:'Baza legală (câte unul pe rând)',k:'area',r:1,h:'Verifică la fiecare proiect',sug:v=>v.p_regim===VECHI?'Legea nr. 350/2001 privind amenajarea teritoriului și urbanismul, cu modificările și completările ulterioare\nHG nr. 525/1996 pentru aprobarea Regulamentului general de urbanism\nOrdinul MDRT nr. 2701/2010, metodologia de informare și consultare a publicului':'Legea nr. 169/2026, Codul amenajării teritoriului, urbanismului și construcțiilor\nOrdinul MDLPA nr. 1.022/2026, procedura de elaborare și aprobare a documentațiilor de urbanism\nHG nr. 525/1996 pentru aprobarea Regulamentului general de urbanism, în măsura în care nu contravine Codului'}]},
 {id:'pud_ex',t:'Situația existentă',f:[
+ {id:'p_context',l:'Contextul general',k:'area',cand:puzNou},
  {id:'p_evolutie',l:'Evoluția zonei și tendințe',k:'area',r:1},
  {id:'p_incadrare',l:'Încadrarea în localitate și în documentațiile aprobate',k:'area',r:1},
  {k:'vecini'},
@@ -304,10 +313,15 @@ const ALTE=[
  {id:'p_mediu_ex',l:'Starea mediului',k:'area',r:1},
  'protectie',
  {id:'p_jur',l:'Tipul de proprietate și circulația juridică a terenurilor',k:'area',r:1},
- {id:'p_disf',l:'Disfuncționalități',k:'area',r:1}]},
+ {id:'p_disf',l:'Disfuncționalități',k:'area',r:1},
+ {id:'p_morf',l:'Analiza morfologică: funcțiuni, ocupare, rezerve de teren, spații verzi',k:'area',r:1,cand:puzNou},
+ {id:'p_sw_s',l:'SWOT: puncte tari',k:'area',r:1,cand:puzNou},{id:'p_sw_w',l:'SWOT: puncte slabe',k:'area',r:1,cand:puzNou},{id:'p_sw_o',l:'SWOT: oportunități',k:'area',r:1,cand:puzNou},{id:'p_sw_t',l:'SWOT: amenințări',k:'area',r:1,cand:puzNou},
+ {id:'p_diag',l:'Diagnostic prospectiv: evoluție, nevoi, prognoze',k:'area',r:1,cand:puzNou}]},
 {id:'pud_prop',t:'Propunerea',f:[
- {id:'p_studii',l:'Concluziile studiilor de fundamentare',k:'area',r:1},
+ {id:'p_studii',l:'Concluziile studiilor de fundamentare',k:'area',r:1,h:'Obligatorii: topografic și geotehnic. După caz: istoric, arheologic, inundabilitate, utilități, însorire, peisaj, trafic'},
  {id:'p_prevederi',l:'Prevederile documentațiilor în vigoare',k:'area',r:1},
+ {id:'p_paralel',l:'Documentații elaborate în același timp cu PUD',k:'area',cand:pudNou},
+ {id:'p_pr_cadru',l:'Valorificarea cadrului natural',k:'area',cand:puzNou},{id:'p_pr_geo',l:'Condiții de fundare',k:'area',r:1,cand:puzNou},{id:'p_pr_hidro',l:'Lucrări hidrotehnice propuse',k:'area',cand:puzNou},{id:'p_pr_patr',l:'Protejarea patrimoniului: propuneri',k:'area',r:1,cand:puzNou,h:'Dacă nu e cazul, scrie asta'},
  {id:'p_concept',l:'Soluția urbanistică și justificarea ei',k:'area',r:1},
  {id:'p_variante',l:'Variantele studiate și motivul alegerii',k:'area',r:1,cand:v=>v.p_regim!==VECHI,h:'Noul Cod cere cel puțin două variante la PUD'},
  {id:'p_functiuni',l:'Funcțiunile propuse și compatibilitatea cu vecinătățile',k:'area',r:1},
@@ -334,20 +348,23 @@ const ALTE=[
  {id:'p_zone',l:'Zone de protecție și restricții de construire',k:'area',r:1,h:'De exemplu magistrale de gaze, LEA, drumuri. Dacă nu există, scrie asta'},
  {id:'p_mediu',l:'Protecția mediului și spații verzi',k:'area',r:1},
  {id:'p_public',l:'Obiective de utilitate publică și cedări de teren',k:'area',r:1},
- {id:'p_consult',l:'Informarea și consultarea publicului',k:'area',r:1},
- {id:'p_concl',l:'Concluzii și măsuri în continuare',k:'area',r:1}]},
-{id:'pud_rlu',t:'Regulament local',f:[
- {id:'r_adm',l:'Utilizări admise (câte una pe rând)',k:'area',r:1},
- {id:'r_cond',l:'Utilizări admise cu condiții (câte una pe rând)',k:'area'},
- {id:'r_int',l:'Utilizări interzise (câte una pe rând)',k:'area',r:1},
- {id:'r_regim',l:'Regim de construire',k:'text',r:1},
- {id:'r_gard',l:'Împrejmuiri',k:'area',r:1},
- {id:'r_aspect',l:'Aspectul exterior',k:'area',r:1},
- {id:'r_parc',l:'Parcaje: normă',k:'area',r:1},
- {id:'r_verde',l:'Spații verzi: minim și plantare',k:'area',r:1},
- {id:'r_edil',l:'Echipare edilitară',k:'area',r:1,sug:'Racordarea la utilități se realizează conform avizelor operatorilor de rețele'},
- {id:'r_alte',l:'Alte prevederi',k:'area'},
- {id:'p_planse',l:'Piese desenate (câte una pe rând)',k:'area',r:1,sug:'U01 Încadrare în PUG\nU02 Situația existentă\nU03 Reglementări urbanistice\nU04 Regim juridic și circulația terenurilor\nU05 Echipare edilitară\nU06 Plan de situație'}]}
+ {id:'p_consult',l:'Consultarea publicului: propuneri și recomandări primite',k:'area',r:1},
+ {id:'p_consecinte',l:'Consecințele lucrărilor propuse',k:'area',r:1,cand:nouUrb},
+ {id:'p_concl',l:'Concluzii și măsuri în continuare',k:'area',r:1},
+ {id:'p_dimens',l:'Dimensionarea stațiilor de apă și de epurare',k:'area',cand:pudNou,h:'Doar dacă e cazul'}]},
+{id:'pud_rlu',t:'Regulament și planșe',f:[
+ {id:'p_rlu',l:'Adaugă regulament local de urbanism',k:'chk',auto:P=>areRlu(P.v),cand:pudNou,h:'Ordinul 1.022/2026 nu cere regulament propriu la PUD'},
+ {id:'r_adm',cand:areRlu,l:'Utilizări admise (câte una pe rând)',k:'area',r:1},
+ {id:'r_cond',cand:areRlu,l:'Utilizări admise cu condiții (câte una pe rând)',k:'area'},
+ {id:'r_int',cand:areRlu,l:'Utilizări interzise (câte una pe rând)',k:'area',r:1},
+ {id:'r_regim',cand:areRlu,l:'Regim de construire',k:'text',r:1},
+ {id:'r_gard',cand:areRlu,l:'Împrejmuiri',k:'area',r:1},
+ {id:'r_aspect',cand:areRlu,l:'Aspectul exterior',k:'area',r:1},
+ {id:'r_parc',cand:areRlu,l:'Parcaje: normă',k:'area',r:1},
+ {id:'r_verde',cand:areRlu,l:'Spații verzi: minim și plantare',k:'area',r:1},
+ {id:'r_edil',cand:areRlu,l:'Echipare edilitară',k:'area',r:1,sug:'Racordarea la utilități se realizează conform avizelor operatorilor de rețele'},
+ {id:'r_alte',cand:areRlu,l:'Alte prevederi',k:'area'},
+ {id:'p_planse',l:'Piese desenate (câte una pe rând)',k:'area',r:1,sug:v=>puzNou(v)?'1 Încadrare în PUG\n2 Situația existentă și disfuncționalități\n3 Reglementări urbanistice\n4 Reglementări privind echiparea edilitară\n5 Proprietatea asupra terenurilor și obiective de utilitate publică\nDocumentar fotografic':pudNou(v)?'1 Încadrare, scara 1:5.000 sau 1:10.000\n2 Situația existentă, scara 1:500 sau 1:1.000\n3 Reglementări urbanistice, scara 1:500 sau 1:1.000\n4 Reglementări edilitare, scara 1:500 sau 1:1.000\n5 Obiective de utilitate publică, scara 1:500 sau 1:1.000\n6 Ilustrare urbanistică, cu cel puțin două variante la faza preliminară':'U01 Încadrare în PUG\nU02 Situația existentă\nU03 Reglementări urbanistice\nU04 Regim juridic și circulația terenurilor\nU05 Echipare edilitară\nU06 Plan de situație'}]}
 ];
 const def=x=>typeof x==='object'&&x.id&&!x.ref;
 const BAZA=new Map([...ARH.flatMap(s=>s.f.filter(def).map(f=>({...f,ex:s.ex}))),...ALTE.flatMap(s=>s.f.filter(def))].map(f=>[f.id,f]));
@@ -360,7 +377,7 @@ export const DOCUMENTE={
  memcu:{t:'Memoriu pentru certificatul de urbanism',d:'Descrierea investiției, anexă la cerere',s:['proiect','imob','inv'],titlu:'MEMORIU JUSTIFICATIV PENTRU OBȚINEREA CERTIFICATULUI DE URBANISM'},
  arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARH.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
  ac:{t:'Cerere autorizație de construire și anexă',d:'Formularul oficial F_A_01, completat din memoriul de arhitectură',s:['ac_mem','ac_cer','ac_ech','ac_anx','ac_fisa','ac_cap','sol','imob'],titlu:'CERERE'},
- pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, cu regulament local',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
+ pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, după Ordinul 1.022/2026',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
 export const activ=(f,P)=>(!f.ty||f.ty.includes(P.tip))&&(!f.ex||P.v.lucrare!==NOU)&&(!f.cand||f.cand(P.v));
 // Datele imobilului care apar în memoriu, dar nu și în formularul cererii
 export const OFICIALE=['cerere','ac'];
@@ -386,3 +403,5 @@ export function fisa(project){
   bil:arr(d.bil).length?arr(d.bil).map(b=>({n:'',ex:'',pr:'',...b})):['Construcții','Circulații carosabile și parcaje','Circulații pietonale','Spații verzi','Teren cedat domeniului public'].map(n=>({n,ex:'',pr:''})),
   imob:arr(d.imob).map(m=>({...IMOBIL,...m})),
   src:{},ok:{},nec:[],mod:d.mod||0}}
+
+export const titluDoc=(doc,P)=>doc==='pud'&&pudNou(P.v)?'MEMORIU JUSTIFICATIV':DOCUMENTE[doc].titlu;

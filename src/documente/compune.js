@@ -1,7 +1,7 @@
 // Compune documentele ca listă de blocuri; aceleași blocuri merg pe ecran și în Word.
 import { cnpGresit } from './act.js'
 import { areEx, interv, desf } from './autorizare-auto.js'
-import {CAMP,SECTIUNI,NOU,VECHI,LUCRARI,activ,lipsa} from './campuri.js'
+import {CAMP,SECTIUNI,NOU,VECHI,LUCRARI,activ,lipsa,areRlu,FOC_VECHI} from './campuri.js'
 export const num=x=>{if(typeof x==='number')return x;let s=String(x??'').trim().replace(/\s/g,'').replace(/[^\d.,-]/g,'');if(!s)return NaN;
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return parseFloat(s)};
 export const fmt=(n,z=2)=>isFinite(n)?n.toLocaleString('ro-RO',{minimumFractionDigits:z,maximumFractionDigits:z}):'';
@@ -37,7 +37,7 @@ function compozitor(P){
  const mare=r=>r.m?r:{...r,s:r.s.charAt(0).toUpperCase()+r.s.slice(1)};
  const flush=()=>{B.push(...ph);ph=[]};
  const pune=b=>{flush();B.push(b)};
- const H1=t=>{ph=[{t:'h1',s:t}]};
+ const H1=(t,fara)=>{ph=[{t:'h1',s:t,fara}]};
  const H2=t=>{ph=ph.filter(x=>x.t==='h1');ph.push({t:'h2',s:t})};
  const p=(...fr)=>{const r=[];for(const f of fr){const q=fraza(f);if(q.length){if(r.length)r.push({s:' '});r.push(...q)}}if(r.length)pune({t:'p',r})};
  const et=(lab,id)=>{const f=CAMP[id];if(activ(f,P)&&(are(id)||f.r))pune({t:'p',r:[{s:lab+'. ',b:1},mare(tok(id)),{s:'.'}]})};
@@ -46,7 +46,7 @@ function compozitor(P){
  const X=(n,u,l,z)=>isFinite(n)&&n>0?[{s:fmt(n,z)+u}]:[gol(l)];
  const lim=(id,u)=>are(id)?[{s:val(id)+u}]:CAMP[id].r?[tok(id)]:[{s:'–'}];
 
- const gata=()=>{for(const b of B){if(b.t==='h1'){if(b.fara)continue;b.n=++n1+'.';n2=0}else if(b.t==='h2')b.n=n1+'.'+ ++n2}return B};
+ const gata=lit=>{let L='';for(const b of B){if(b.t==='h1'){n2=0;if(b.fara){L=null;continue}n1++;L=lit?lit[n1-1]:n1;b.n=L+'.'}else if(b.t==='h2')b.n=L===null?'':L+'.'+ ++n2}return B};
  return{V,C,B,are,val,gol,tok,pune,H1,H2,p,et,kv,lista,X,lim,gata}}
 
 function arhitectura(P){
@@ -129,7 +129,7 @@ function arhitectura(P){
 
  H1('Îndeplinirea cerințelor de calitate');
  H2('Rezistență mecanică și stabilitate');p('{q_rez}.');
- H2('Securitate la incendiu');p('Construcția are gradul de rezistență la foc {foc_grad} și riscul de incendiu {foc_risc}.');et('Compartimentare','foc_comp');et('Evacuare','foc_evac');et('Instalații și mijloace de stingere','foc_inst');et('Aviz de securitate la incendiu','foc_aviz');
+ H2('Securitate la incendiu');p(V.foc_reg===FOC_VECHI?'Construcția are gradul de rezistență la foc {foc_grad} și riscul de incendiu {foc_risc}, potrivit normativului P 118-1999, aplicabil proiectului.':'Construcția are nivelul de stabilitate la incendiu {foc_nivel} și riscul de incendiu {foc_risc}, potrivit normativului P 118/1-2025.');et('Compartimentare','foc_comp');et('Evacuare','foc_evac');et('Instalații și mijloace de stingere','foc_inst');et('Aviz de securitate la incendiu','foc_aviz');
  H2('Igienă și sănătate');p('{q_ig}.');
  H2('Siguranță și accesibilitate în exploatare');p('{q_sig}.');et('Accesibilitate','q_acc');
  H2('Protecție la zgomot');p('{q_zg}.');
@@ -174,42 +174,83 @@ function pentruCU(P){
  pune({t:'semn',r:[tok('arhitect')]});return gata()}
 function vecinatati(P,pune,gol,ret=1){pune({t:'tab',cap:['Latura','Vecinătate','Lungime (m)',...(ret?['Retragere (m)']:[])],w:ret?[22,38,20,20]:[25,50,25],rows:P.vecini.map(v=>[ret?`${v.n}, ${v.r}`:v.n,v.c?[{s:v.c}]:[gol('vecin')],v.l?[{s:v.l}]:[gol('m')],...(ret?[v.d?[{s:v.d}]:[gol('m')]]:[])])})}
 
-/* ── Memoriul general PUD / PUZ și regulamentul aferent ── */
+/* ── Memoriul PUD / PUZ și regulamentul aferent ──
+   Proiectele noi urmează structura din anexele 4 și 5 la Ordinul MDLPA 1.022/2026; cele începute înainte de 25.08.2026 păstrează forma veche */
 function urbanism(P){
- const{V,are,gol,tok,pune,H1,H2,p,et,kv,lista,X,lim,val,gata}=compozitor(P),st=num(V.s_teren),F=V.p_fel||'PUD',pot=num(V.p_pot),cut=num(V.p_cut);
- const nume=F==='PUZ'?'Plan urbanistic zonal':'Plan urbanistic de detaliu';
- H1('Borderou');H2('Piese scrise');pune({t:'ul',rows:['Memoriu general','Regulament local de urbanism aferent '+F]});H2('Piese desenate');lista('p_planse');H2('Colectiv de elaborare');et('Șef de proiect','p_sef');if(are('p_colectiv'))lista('p_colectiv');
- H1('Introducere');
- H2('Date de recunoaștere a documentației');
+ const{V,are,gol,tok,pune,H1,H2,p,et,kv,lista,X,lim,val,gata}=compozitor(P),st=num(V.s_teren),F=V.p_fel||'PUD',pot=num(V.p_pot),cut=num(V.p_cut),nou=V.p_regim!==VECHI,puz=F==='PUZ',cuRlu=areRlu(V);
+ const nume=puz?'Plan urbanistic zonal':nou?'Proiect urbanistic de detaliu':'Plan urbanistic de detaliu';
+ const borderou=titlu=>{H1('Borderou',nou);H2('Piese scrise');pune({t:'ul',rows:[titlu,...(cuRlu?['Regulament local de urbanism aferent '+F]:[])]});H2('Piese desenate');lista('p_planse');H2('Colectiv de elaborare');et('Șef de proiect','p_sef');if(are('p_colectiv'))lista('p_colectiv')};
+ const recunoastere=()=>{
  kv([['Denumirea lucrării',[{s:nume+' – '},tok('denumire')]],['Amplasament',are('judet')?'{adresa}, {localitate}, județul {judet}':'{adresa}, {localitate}'],['Suprafața reglementată','{s_teren} mp'],['Beneficiar','{beneficiar}'],['Proiectant','{proiectant}'],['Număr proiect','{nr}'],['Data elaborării','{data}'],['Certificat de urbanism','nr. {cu_nr} din {cu_data}, emis de {cu_emitent}']]);
- H2('Baza legală');lista('p_baza');
- H2('Obiectul lucrării');p('{p_obiect}.');H2('Surse documentare');lista('p_surse');
- H1('Situația existentă');
- H2('Evoluția zonei');p('{p_evolutie}.');
- H2('Încadrarea în localitate');p('{p_incadrare}.');et('Zona / UTR conform documentației în vigoare','utr');
- H2('Terenurile și vecinătățile');lista('p_terenuri');vecinatati(P,pune,gol,0);
- H2('Elemente ale cadrului natural');et('Relieful și forma terenului','forma');et('Condiții climatice','p_clima');et('Rețeaua hidrografică','p_hidro');et('Condiții geotehnice','geo');p('Parametrii seismici de calcul sunt ag = {ag} și Tc = {tc}.');et('Riscuri naturale și antropice','p_riscuri');
- H2('Circulația');p('{p_circ_ex}.');H2('Ocuparea terenurilor și fondul construit');p('{p_constr_ex}.');H2('Echiparea edilitară');p('{p_edil_ex}.');H2('Probleme de mediu');p('{p_mediu_ex}.');
- H2('Protecția patrimoniului');p('{protectie}.');H2('Regimul juridic și circulația terenurilor');p('Dreptul asupra terenurilor rezultă din: {act}.','{p_jur}.');et('Servituți, sarcini și interdicții','sarcini');
- H2('Disfuncționalități');p('{p_disf}.');
- H1('Propuneri de dezvoltare urbanistică');
- H2('Concluziile studiilor de fundamentare');p('{p_studii}.');H2('Prevederile documentațiilor de urbanism în vigoare');p('{p_prevederi}.');et('Documentația aplicabilă','doc_urb');et('Condiționări din certificatul de urbanism','cu_conditii');
- H2('Soluția propusă');p('{p_concept}.');et('Variante studiate','p_variante');et('Funcțiuni și compatibilitatea cu vecinătățile','p_functiuni');et('Parcelarea','p_parcelare');
- H2('Amplasarea și compoziția');p('{p_amplasare}.');kv([['Retragere față de aliniament','{p_ral}'],['Retrageri laterale','{p_rlat}'],['Retragere posterioară','{p_rsp}']]);
- H2('Accese și circulații');p('{p_circ}.');et('Parcaje','p_parcari');
- H2('Indicatori urbanistici');
+};
+ const baza=()=>{H2('Baza legală');lista('p_baza')},surse=()=>{H2('Surse documentare');lista('p_surse')};
+ const cadru=()=>{et('Relieful și forma terenului','forma');et('Condiții climatice','p_clima')},hidro=()=>et('Rețeaua hidrografică','p_hidro'),geo=()=>{et('Condiții geotehnice','geo');p('Parametrii seismici de calcul sunt ag = {ag} și Tc = {tc}.');et('Riscuri naturale și antropice','p_riscuri')};
+ const terenuri=()=>{lista('p_terenuri');vecinatati(P,pune,gol,0)},juridic=()=>{p('Dreptul asupra terenurilor rezultă din: {act}.','{p_jur}.');et('Servituți, sarcini și interdicții','sarcini')};
+ const inVigoare=()=>{p('{p_prevederi}.');et('Documentația aplicabilă','doc_urb');et('Condiționări din certificatul de urbanism','cu_conditii')};
+ const retrageri=()=>kv([['Retragere față de aliniament','{p_ral}'],['Retrageri laterale','{p_rlat}'],['Retragere posterioară','{p_rsp}']]);
+ const indicatori=()=>{
  pune({t:'tab',cap:['Indicator','Admis prin documentația în vigoare','Propus'],w:[40,33,27],rows:[
   ['Suprafața reglementată',[{s:'–'}],X(st,' mp','suprafața')],['POT',lim('pot_max',' %'),[are('p_pot')?{s:fmt(pot)+' %'}:tok('p_pot')]],['CUT',lim('cut_max',''),[are('p_cut')?{s:fmt(cut)}:tok('p_cut')]],
   ['Arie construită maximă',[{s:'–'}],X(st*pot/100,' mp','arie construită')],['Arie desfășurată maximă',[{s:'–'}],X(st*cut,' mp','arie desfășurată')],
   ['Regim de înălțime',lim('regim_max',''),[tok('p_rh')]],['Înălțime maximă (m)',lim('h_max',''),[tok('p_h')]],['Spații verzi',lim('verde_min',' %'),are('p_verde')&&st?[{s:fmt(num(V.p_verde))+' mp ('+fmt(num(V.p_verde)/st*100)+' %)'}]:[tok('p_verde')]],
   ...(are('p_loturi')?[['Număr de loturi',[{s:'–'}],[tok('p_loturi')]]]:[])]});
+};
+ const bilant=()=>{
  const bl=P.bil.filter(b=>b.n&&(b.ex||b.pr));
  if(bl.length){H2('Bilanț teritorial');const pc=x=>st&&isFinite(num(x))?fmt(num(x)/st*100):'–',nr=x=>isFinite(num(x))?fmt(num(x)):'–',sx=suma(bl,b=>b.ex),sp=suma(bl,b=>b.pr);
   pune({t:'tab',cap:['Zona','Existent (mp)','%','Propus (mp)','%'],w:[36,19,13,19,13],rows:[...bl.map(b=>[b.n,[{s:nr(b.ex)}],[{s:pc(b.ex)}],[{s:nr(b.pr)}],[{s:pc(b.pr)}]]),['Total',[{s:fmt(sx),b:1}],[{s:pc(sx),b:1}],[{s:fmt(sp),b:1}],[{s:pc(sp),b:1}]]]})}
- H2('Echiparea edilitară propusă');et('Alimentare cu apă și incendiu','p_ed_apa');et('Canalizare și ape pluviale','p_ed_can');et('Energie electrică și iluminat','p_ed_ee');et('Gaze naturale și încălzire','p_ed_gaz');et('Telecomunicații','p_ed_tc');et('Gospodărie comunală','p_gosp');
- H2('Zone de protecție și restricții');p('{p_zone}.');H2('Protecția mediului');p('{p_mediu}.');H2('Obiective de utilitate publică și circulația terenurilor');p('{p_public}.');H2('Informarea și consultarea publicului');p('{p_consult}.');
- H1('Concluzii');p('{p_concl}.');
- H1('Regulament local de urbanism aferent '+F);
+};
+ const edilitare=()=>{et('Alimentare cu apă și incendiu','p_ed_apa');et('Canalizare și ape pluviale','p_ed_can');et('Energie electrică și iluminat','p_ed_ee');et('Gaze naturale și încălzire','p_ed_gaz');et('Telecomunicații','p_ed_tc');et('Gospodărie comunală','p_gosp')};
+
+ if(nou&&!puz){
+  borderou('Memoriu justificativ');
+  H1('Introducere');H2('Date de recunoaștere a documentației');recunoastere();H2('Obiectul lucrării');p('{p_obiect}.');baza();surse();
+  H1('Încadrarea în UAT și în zonă');p('{p_incadrare}.');et('Zona / UTR conform documentației în vigoare','utr');et('Evoluția zonei','p_evolutie');
+  H1('Încadrarea în documentațiile de urbanism și strategice');H2('Concluzii din documentații aprobate, în vigoare');inVigoare();if(are('p_paralel')){H2('Documentații elaborate concomitent cu PUD');p('{p_paralel}.')}
+  H1('Situația existentă');
+  H2('Accesibilitatea la căile de comunicație');p('{p_circ_ex}.');H2('Terenul, limitele și vecinătățile');terenuri();cadru();hidro();
+  H2('Funcțiunile, ocuparea terenurilor și fondul construit');p('{p_constr_ex}.');H2('Tipul de proprietate asupra terenurilor');juridic();H2('Condiții geotehnice și riscuri');geo();
+  H2('Regimul de protecție');p('{protectie}.');H2('Echiparea edilitară existentă');p('{p_edil_ex}.');H2('Starea mediului');p('{p_mediu_ex}.');H2('Disfuncționalități');p('{p_disf}.');H2('Concluziile studiilor de fundamentare');p('{p_studii}.');
+  H1('Propunerile și recomandările populației');p('{p_consult}.');
+  H1('Reglementări');
+  H2('Obiective noi și soluția propusă');p('{p_concept}.');et('Variante studiate','p_variante');et('Funcțiuni și compatibilitatea cu vecinătățile','p_functiuni');et('Parcelarea','p_parcelare');
+  H2('Amplasarea și conformarea construcțiilor');p('{p_amplasare}.');H2('Regimul de construire');retrageri();indicatori();H2('Accese, circulații și parcaje');p('{p_circ}.');et('Parcaje','p_parcari');
+  H2('Amenajări peisagere, spații verzi și mediu');p('{p_mediu}.');H2('Echiparea edilitară propusă');edilitare();H2('Zone de protecție și restricții');p('{p_zone}.');H2('Circulația terenurilor și obiective de utilitate publică');p('{p_public}.');bilant();
+  H1('Concluzii');et('Consecințele lucrărilor propuse','p_consecinte');et('Măsuri care decurg din PUD','p_concl');et('Dimensionarea lucrărilor edilitare','p_dimens')
+ }else if(nou){
+  borderou('Memoriu general');
+  H1('Introducere');H2('Date de recunoaștere a Planului Urbanistic Zonal');recunoastere();H2('Scopul și obiectivele generale ale PUZ');p('{p_obiect}.');H2('Delimitarea zonei reglementate și a zonei studiate');p('{p_delim}.');baza();surse();
+  H1('Descrierea situației existente');
+  if(are('p_context')){H2('Contextul general');p('{p_context}.')}
+  H2('Încadrarea în unitatea administrativ-teritorială');p('{p_incadrare}.');et('Zona / UTR conform documentației în vigoare','utr');terenuri();H2('Evoluția zonei reglementate și a zonei studiate');p('{p_evolutie}.');
+  H2('Elemente ale cadrului natural');cadru();H2('Caracteristici geotehnice');geo();if(are('p_hidro')){H2('Caracteristici hidrotehnice');hidro()}
+  H2('Circulații și transport');p('{p_circ_ex}.');H2('Analiza morfologică');p('{p_morf}.');et('Fondul construit','p_constr_ex');H2('Patrimoniu cultural');p('{protectie}.');H2('Tipuri de proprietate asupra terenurilor');juridic();
+  H2('Echipare tehnico-edilitară');p('{p_edil_ex}.');H2('Probleme de mediu');p('{p_mediu_ex}.');H2('Opțiuni ale factorilor interesați');p('{p_consult}.');
+  H1('Analiză SWOT');et('Puncte tari','p_sw_s');et('Puncte slabe','p_sw_w');et('Oportunități','p_sw_o');et('Amenințări','p_sw_t');
+  H1('Concluziile studiilor de fundamentare privind disfuncționalitățile');p('{p_studii}.');et('Disfuncționalități','p_disf');
+  H1('Diagnostic prospectiv');p('{p_diag}.');
+  H1('Soluțiile propuse pentru eliminarea sau diminuarea disfuncționalităților');
+  H2('Prevederile documentațiilor de urbanism în vigoare');inVigoare();
+  if(are('p_pr_cadru')){H2('Valorificarea cadrului natural');p('{p_pr_cadru}.')}H2('Condiții geotehnice');p('{p_pr_geo}.');if(are('p_pr_hidro')){H2('Condiții hidrotehnice');p('{p_pr_hidro}.')}
+  H2('Dezvoltarea și organizarea circulațiilor');p('{p_circ}.');et('Parcaje','p_parcari');
+  H2('Zonificare funcțională, bilanț teritorial, indici și indicatori');p('{p_functiuni}.');et('Parcelarea','p_parcelare');retrageri();indicatori();bilant();
+  H2('Propuneri de dezvoltare spațială');p('{p_concept}.','{p_amplasare}.');et('Variante studiate','p_variante');H2('Protejarea patrimoniului cultural');p('{p_pr_patr}.');H2('Dezvoltarea echipării tehnico-edilitare');edilitare();
+  H2('Protecția mediului și reducerea impactului schimbărilor climatice');p('{p_mediu}.');et('Zone de protecție și restricții','p_zone');H2('Circulația terenurilor. Obiective de utilitate publică');p('{p_public}.');
+  H1('Concluzii');et('Consecințele lucrărilor propuse','p_consecinte');p('{p_concl}.')
+ }else{
+  borderou('Memoriu general');
+  H1('Introducere');H2('Date de recunoaștere a documentației');recunoastere();baza();H2('Obiectul lucrării');p('{p_obiect}.');surse();
+  H1('Situația existentă');H2('Evoluția zonei');p('{p_evolutie}.');H2('Încadrarea în localitate');p('{p_incadrare}.');et('Zona / UTR conform documentației în vigoare','utr');H2('Terenurile și vecinătățile');terenuri();
+  H2('Elemente ale cadrului natural');cadru();hidro();geo();H2('Circulația');p('{p_circ_ex}.');H2('Ocuparea terenurilor și fondul construit');p('{p_constr_ex}.');H2('Echiparea edilitară');p('{p_edil_ex}.');H2('Probleme de mediu');p('{p_mediu_ex}.');
+  H2('Protecția patrimoniului');p('{protectie}.');H2('Regimul juridic și circulația terenurilor');juridic();H2('Disfuncționalități');p('{p_disf}.');
+  H1('Propuneri de dezvoltare urbanistică');H2('Concluziile studiilor de fundamentare');p('{p_studii}.');H2('Prevederile documentațiilor de urbanism în vigoare');inVigoare();
+  H2('Soluția propusă');p('{p_concept}.');et('Variante studiate','p_variante');et('Funcțiuni și compatibilitatea cu vecinătățile','p_functiuni');et('Parcelarea','p_parcelare');
+  H2('Amplasarea și compoziția');p('{p_amplasare}.');retrageri();H2('Accese și circulații');p('{p_circ}.');et('Parcaje','p_parcari');H2('Indicatori urbanistici');indicatori();bilant();H2('Echiparea edilitară propusă');edilitare();
+  H2('Zone de protecție și restricții');p('{p_zone}.');H2('Protecția mediului');p('{p_mediu}.');H2('Obiective de utilitate publică și circulația terenurilor');p('{p_public}.');H2('Informarea și consultarea publicului');p('{p_consult}.');
+  H1('Concluzii');p('{p_concl}.')
+ }
+ if(cuRlu){
+ H1('Regulament local de urbanism aferent '+F,nou);
  let a=0;const art=(t,f)=>{a++;pune({t:'p',r:[{s:`Art. ${a}. ${t}`,b:1}]});f()},txt=(id)=>p('{'+id+'}.');
  H2('Dispoziții generale');art('Domeniul de aplicare',()=>p('Prezentul regulament stabilește condițiile de construire pentru terenul de {s_teren} mp reglementat prin '+F+'.'));
  H2('Utilizarea terenurilor');art('Utilizări admise',()=>lista('r_adm'));if(are('r_cond'))art('Utilizări admise cu condiții',()=>lista('r_cond'));art('Utilizări interzise',()=>lista('r_int'));
@@ -218,7 +259,8 @@ function urbanism(P){
  H2('Circulații, parcaje și echipare');art('Accese',()=>p('{p_circ}.'));art('Parcaje',()=>txt('r_parc'));art('Echipare edilitară',()=>txt('r_edil'));
  H2('Mediu și zone de protecție');art('Spații verzi și plantate',()=>txt('r_verde'));art('Zone de protecție',()=>txt('p_zone'));if(are('r_alte'))art('Alte prevederi',()=>txt('r_alte'));
  H2('Dispoziții finale');art('Autorizarea',()=>pune({t:'p',r:[{s:`Autorizarea construcțiilor se face cu respectarea prezentului regulament, a planșelor ${F} și a legislației în vigoare.`}]}));
- pune({t:'semn',r:[tok('p_sef')]});return gata()}
+ }
+ pune({t:'semn',r:[tok('p_sef')]});return gata(nou&&!puz?'ABCDEFGHIJ':null)}
 
 export const compune=(doc,P)=>({memcu:pentruCU,arh:arhitectura,pud:urbanism}[doc])(P);
 function controlArh(P,azi){
@@ -236,6 +278,8 @@ function controlArh(P,azi){
  const x=expira(P);if(x){x<azi?e(`Certificatul de urbanism a expirat la ${dz(x)}`):(x-azi<864e5*60?w:o)(`Certificatul expiră la ${dz(x)}. Prelungirea se cere cu cel puțin 15 zile lucrătoare înainte`)}
  if(V.cu_verdict&&!/^Da/.test(V.cu_verdict))(V.cu_verdict==='Nu'?e:w)(`În CU, investiția: ${V.cu_verdict.toLowerCase()}`);
  if(V.limite_cond)w(`Confirmă condiția pentru POT și CUT: ${V.limite_cond}`);
+ if(V.foc_reg===FOC_VECHI)w('Ai ales normativul de incendiu din 1999. Verifică dacă proiectul se încadrează la excepțiile din Ordinul 267/2025');
+ else if(V.foc_grad&&!V.foc_nivel)w(`Proiectul are „grad de rezistență la foc: ${V.foc_grad}”, după normativul vechi. Stabilește nivelul de stabilitate după P 118/1-2025, nu copia valoarea`);
  if(!V.acte_ok)w('Actele normative nu sunt marcate ca verificate');
  return R}
 
@@ -264,6 +308,10 @@ export function verificari(doc,P,azi=new Date()){
   const nou=V.p_regim!==VECHI,pud=V.p_fel!=='PUZ';
   if(nou&&pud&&n('p_loturi')>12)e('Noul Cod permite prin PUD o parcelare de cel mult 12 loturi (art. 82). Verifică dacă e nevoie de PUZ');
   if(nou&&pud)w('După noul Cod, PUD se aprobă prin dispoziția primarului, nu prin HCL (art. 85)');
+  if(nou&&pud&&!/ilustrar|variante/i.test(V.p_planse||''))w('Ordinul 1.022/2026 cere la PUD și planșa de ilustrare urbanistică, cu cel puțin două variante');
+  if(nou&&!/utilitate publică/i.test(V.p_planse||''))w('Din lista de planșe lipsește cea cu obiectivele de utilitate publică, cerută de Ordinul 1.022/2026');
+  if(nou&&!/topogr/i.test(V.p_studii+' '+V.p_surse)||nou&&!/geotehn/i.test(V.p_studii+' '+V.p_surse))w('La studii trebuie să apară cel puțin studiul topografic și cel geotehnic');
+  if(nou&&!pud)w('Regulamentul din aplicație este simplificat. Pentru PUZ, Ordinul 1.022/2026 cere prevederi separate pentru fiecare zonă funcțională');
   if(!nou)w('Confirmă că procedura a început înainte de 25.08.2026');
   const tr=String(V.p_terenuri||'').match(/([\d.,]+)\s*mp/g);if(tr&&tr.length>1&&st){const s=tr.reduce((a,x)=>a+num(x.replace(/\s*mp/,'')),0);Math.abs(s-st)>1?e(`Terenurile însumează ${fmt(s)} mp, dar suprafața reglementată este ${fmt(st)} mp`):o('Suma terenurilor corespunde cu suprafața reglementată')}
   for(const[k,t]of[['ex','existent'],['pr','propus']]){const s=suma(P.bil,b=>b[k]);if(s&&st&&Math.abs(s-st)>1)e(`Bilanțul ${t} însumează ${fmt(s)} mp, iar terenul are ${fmt(st)} mp`)}}

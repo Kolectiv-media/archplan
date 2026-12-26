@@ -67,4 +67,4 @@ export const AUTO = {
   foc: ({ v }) => [v.foc_evac, v.foc_inst, T(v.pciv) && 'Protecție civilă: ' + fp(v.pciv)].map(fp).filter(Boolean).join('. '),
   mediu: ({ v }) => [v.mediu_ex, v.mediu_f].map(fp).filter(Boolean).join('. '),
   camere: k => ({ v }) => { const n = camere(v.l_camere); return nr(v.l_unitati) === 1 && n && Math.min(n, 5) === k ? '1' : '' } }
-for (const k of ['incalzire:incalzire', 'stabilitate:foc_grad', 'masuri:santier']) { const [a, b] = k.split(':'); AUTO[a] = ({ v }) => fp(v[b]) }
+for (const k of ['incalzire:incalzire', 'stabilitate:foc_nivel', 'masuri:santier']) { const [a, b] = k.split(':'); AUTO[a] = ({ v }) => fp(v[b]) }

@@ -1,6 +1,6 @@
 // Fila „Documente”: datele se scriu o dată pe proiect și ajung în toate documentele
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL } from './campuri.js'
+import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
 import { formularWord } from './cerere.js'
@@ -133,7 +133,7 @@ export default function Documente({ project, onSave, T }) {
     if (!activ(f, P)) return null
     const id = 'd-' + f.id, v = val(f, P), dedus = f.auto && P.v[f.id] === undefined, set = x => schimba(n => { n.v[f.id] = x })
     const nota = f.auto && (dedus ? String(v).trim() && <div style={{ ...mic, marginTop: 4 }}>Preluat din memoriu. Poți modifica.</div> : <button onClick={() => schimba(n => { delete n.v[f.id] })} style={{ ...btn(), marginTop: 6 }}>Revino la datele din memoriu</button>)
-    if (f.k === 'chk') return <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 15, marginBottom: 14 }}><input id={id} type="checkbox" checked={!!v} onChange={e => set(e.target.checked)} style={{ width: 22, height: 22 }} />{f.l}</label>
+    if (f.k === 'chk') return <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 15, marginBottom: 14 }}><input id={id} type="checkbox" checked={!!v} onChange={e => set(e.target.checked)} style={{ width: 22, height: 22, flex: 'none' }} /><span>{f.l}{f.h && <span style={{ ...mic, display: 'block' }}>{f.h}</span>}</span></label>
     if (f.k === 'multi') { const a = String(v).split('|').filter(Boolean); return (
       <fieldset key={k} style={{ border: 0, padding: 0, margin: '0 0 18px' }}><legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{f.l}</legend>
         {Object.entries(f.grupe).map(([g, o]) => <div key={g} style={{ ...card, marginBottom: 8 }}>{g && <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>{g}</div>}
@@ -156,7 +156,7 @@ export default function Documente({ project, onSave, T }) {
     try {
       let b
       if (OFICIALE.includes(doc)) b = await formularWord(doc, PA)
-      else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, DOCUMENTE[doc].titlu)) }
+      else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, titluDoc(doc, P))) }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = `${[P.v.nr, DOCUMENTE[doc].t].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ')}.docx`
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
@@ -204,7 +204,7 @@ function Foaie({ P, doc, onGol }) {
   return (
     <div style={{ background: '#fff', color: '#111', padding: 'clamp(14px,4%,44px)', fontSize: 15, lineHeight: 1.5, fontFamily: '"Century Gothic",Futura,Jost,sans-serif', borderRadius: 4 }}>
       {doc !== 'cerere' && <div style={{ background: '#e8e8e8', textAlign: 'right', padding: '4px 6px', fontSize: 12 }}><b style={{ display: 'block' }}>{[P.v.nr, P.v.denumire].filter(Boolean).join(' – ')}</b>{[P.v.adresa, P.v.localitate, P.v.judet].filter(Boolean).join(', ')}</div>}
-      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 19, margin: '30px 0' }}>{DOCUMENTE[doc].titlu}{doc !== 'cerere' && <div style={{ fontSize: 16, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
+      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 19, margin: '30px 0' }}>{titluDoc(doc, P)}{doc !== 'cerere' && <div style={{ fontSize: 16, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
       {B.map((b, i) => {
         if (b.t === 'h1') return <h3 key={i} style={{ fontSize: 18, margin: '24px 0 10px' }}>{b.n} {b.s}</h3>
         if (b.t === 'h2') return <h4 key={i} style={{ fontSize: 14, background: '#ddd', padding: '3px 6px', margin: '16px 0 8px' }}>{b.n} {b.s}</h4>
