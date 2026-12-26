@@ -6,20 +6,23 @@ const TIP = { compacta: { w: 89.5, h: 146, b: 91, r: 55, p: 72, g: 17 }, sedan: 
 
 export function masina(tip, spate, D, d) { // D: grosimea conturului, d: a detaliilor
   const { w, h, b, r, p, g } = TIP[tip] || TIP.compacta, L = (q, s = d, x = '') => `<path d="${q}" fill="none" stroke-width="${s}" ${x}/>`, F = (q, f, s = d) => `<path d="${q}" fill="${f}" stroke-width="${s}"/>`
-  const B = spate ? b + 6 : b, S = [], M = (q, f, s) => `<path d="${q}Z" fill="${f}" stroke="none"/>` + L(q, s), lum = '#fff', gri = '#e9ebed', inch = '#c8ccd0'
-  S.push(og(`<path d="M${w - 25} -34V-3Q${w - 25} 0 ${w - 22} 0H${w - 5}Q${w - 2} 0 ${w - 2} -3V-34Z" fill="#6d7277" stroke-width="${d}"/>` + L(`M${w - 19} -30V-1M${w - 13.5} -30V-1M${w - 8} -30V-1`, d, 'stroke="#d5d8db"')))
+  const B = spate ? b + 6 : b, S = [], M = (q, f, s) => `<path d="${q}Z" fill="${f}" stroke="none"/>` + L(q, s), lum = '#fff', gri = '#fff', inch = '#fff'
+  S.push(og(`<path d="M${w - 25} -34V-3Q${w - 25} 0 ${w - 22} 0H${w - 5}Q${w - 2} 0 ${w - 2} -3V-34Z" fill="#fff" stroke-width="${D}"/>` + L([19, 14.5, 12.5, 8].map(q => `M${w - q} -${g}V-1`).join(''))))
   // caroserie
   const car = `C${r1(r * .62)} ${-h} ${r1(r * .9)} ${-h + 1.2} ${r} ${-h + 6.5}C${r + 5} ${-h + 15} ${p - 3} ${-B - 12} ${p + 1} ${-B}C${r1(p + (w - p) * .55)} ${-B + 2} ${w - 3} ${-B + 6} ${w - 1.5} ${-B + 15}C${w + .5} ${-B + 28} ${w + .5} -48 ${w - 1} -36C${w - 1.5} ${-g - 7} ${w - 5} ${-g - 1} ${w - 12} ${-g}H0`
   S.push(`<g fill="#fff" stroke="none"><path d="M0 ${-h}${car}Z"/><path transform="scale(-1 1)" d="M0 ${-h}${car}Z"/></g>`, og(L(`M0 ${-h}${car}`, D)))
   // geam și interior
   const gj = spate ? B + 6 : B + 3, gs = spate ? 9 : 6.5, gm = `M0 ${-h + gs}C${r1(r * .6)} ${-h + gs} ${r1(r * .84)} ${-h + gs + 1} ${r - 5} ${-h + gs + 5}C${r} ${-h + 20} ${p - 9} ${-gj - 9} ${p - 7} ${-gj}C${r1(p * .6)} ${-gj - 4.5} ${r1(p * .3)} ${-gj - 5.5} 0 ${-gj - 5.5}`
-  S.push(`<g fill="#eef2f5" stroke="none"><path d="${gm}Z"/><path transform="scale(-1 1)" d="${gm}Z"/></g>`)
-  S.push(og(L(`M24 ${-gj - 5}C22 ${-gj - 16} 24 ${-gj - 25} 28 ${-gj - 26}H39C43 ${-gj - 25} 45 ${-gj - 16} 44 ${-gj - 3}M29 ${-gj - 26}C28 ${-gj - 35} 39 ${-gj - 35} 38 ${-gj - 26}`, d, 'stroke-opacity=".45"')))
-  if (!spate) S.push(L(`M-48 ${-gj - 3}C-46 ${-gj - 17} -20 ${-gj - 17} -19 ${-gj - 5}`, d, 'stroke-opacity=".45"'), L(`M-7 ${-h + 9}H7L5 ${-h + 14}H-5Z`))
+  S.push(`<g fill="#fff" stroke="none"><path d="${gm}Z"/><path transform="scale(-1 1)" d="${gm}Z"/></g>`)
+  if (!spate) S.push(L(`M-8 ${-h + gs + .4}L-6 ${-h + gs + 6}H6L8 ${-h + gs + .4}`))
+  S.push(og(L(`M0 ${-h + 3.200}C${r1(r * .6)} ${-h + 3.200} ${r1(r * .86)} ${-h + 4.200} ${r - 2.500} ${-h + 8.500}C${r + 2.500} ${-h + 18} ${p - 5} ${-B - 10} ${p - 2} ${-B - 1}`) + L(`M${r - 1} ${-h + 5}L${r - 4.500} ${-h + 9}`)))
   S.push(og(L(gm, d * 1.5)))
   // oglinzi
   S.push(og(F(`M${p + 2} ${-B - 3}L${w + 1} ${-B - 5}C${w + 1} ${-B - 13} ${w + 5} ${-B - 15} ${w + 11} ${-B - 14}C${w + 17} ${-B - 13} ${w + 17} ${-B - 2} ${w + 12} ${-B}C${w + 6} ${-B + 1.5} ${w} ${-B} ${p + 3} ${-B}Z`, '#fff', d * 1.4)))
+  S.push(og(L(`M${w + 5.500} ${-B - 13.500}C${w + 4} ${-B - 9} ${w + 4} ${-B - 5} ${w + 5} ${-B + .5}M${w + 5} ${-B - 5}H${w + 15}`) + L(`M${w - 1.200} ${-B + 17}C${w - 6} ${-B + 22} ${w - 8} -58 ${w - 5} -46`) + L(`M0 ${-g + 3}H${w - 27}`)))
   const k = B - g, y = t => r1(-g - k * t)
+  const mic = (q, [cx, t]) => `<path transform="translate(${cx} ${y(t)}) scale(.74 .56) translate(${-cx} ${-y(t)})" d="${q}" fill="none" stroke-width="${r1(d * 1.4 * 10) / 10}"/>`
+  const plasa = (x1, x2, t1, t2, n, v) => { let q = ''; for (let i = 1; i < n; i++) { const t = t1 + (t2 - t1) * i / n, x = x1 + (x2 - x1) * i / n; q += `M0 ${y(t)}H${r1(x)}` } if (v) for (let X = v / 2; X < Math.min(x1, x2); X += v) q += `M${r1(X)} ${y(t1)}V${y(t2)}`; return L(q, d * .8) }
   if (!spate) {
     S.push(L(`M${-p + 6} ${-gj + 1}C-30 ${-gj - 6} 30 ${-gj - 6} ${p - 6} ${-gj + 1}`), L(`M-46 ${-gj - 2}L-8 ${-gj - 7}M4 ${-gj - 5}L44 ${-gj - 4}`))
     const cp = { compacta: .78, sedan: .76, limuzina: .8, suv: .82 }[tip]
@@ -29,7 +32,7 @@ export function masina(tip, spate, D, d) { // D: grosimea conturului, d: a detal
       sedan: [`M50 ${y(.62)}L${w - 5} ${y(.73)}L${w - 2} ${y(.66)}L${w - 8} ${y(.6)}L56 ${y(.54)}Z`, `M0 ${y(.62)}H46L50 ${y(.57)}H0`, `M0 ${y(.48)}H40L62 ${y(.14)}H0`, `M0 ${y(.4)}H45M0 ${y(.32)}H50M0 ${y(.24)}H56`],
       limuzina: [`M56 ${y(.72)}C66 ${y(.78)} ${w - 10} ${y(.78)} ${w - 5} ${y(.73)}C${w - 3} ${y(.66)} ${w - 6} ${y(.6)} ${w - 12} ${y(.57)}C70 ${y(.55)} 60 ${y(.58)} 56 ${y(.72)}Z`, `M0 ${y(.78)}H32C38 ${y(.78)} 42 ${y(.72)} 43 ${y(.64)}L41 ${y(.46)}H0`, `M0 ${y(.3)}H44L52 ${y(.12)}H0`, `M0 ${y(.7)}H41M0 ${y(.62)}H43M0 ${y(.54)}H42`],
       suv: [`M54 ${y(.72)}L${w - 5} ${y(.79)}L${w - 2} ${y(.72)}L${w - 6} ${y(.66)}L60 ${y(.65)}Z`, `M0 ${y(.77)}H46L52 ${y(.7)}L46 ${y(.46)}H0`, `M0 ${y(.28)}H50L56 ${y(.1)}H0`, `M9 ${y(.77)}V${y(.46)}M18 ${y(.77)}V${y(.46)}M27 ${y(.77)}V${y(.46)}M36 ${y(.77)}V${y(.46)}`] }[tip]
-    S.push(og(F(G[0], lum, d * 1.4) + M(G[1], gri, d * 1.3) + M(G[2], inch, d) + L(G[3]) + L(`M60 ${y(.62)}C${w - 22} ${y(.6)} ${w - 16} ${y(.66)} ${w - 10} ${y(.68)}`) + F(`M${w - 24} ${y(.36)}L${w - 5} ${y(.44)}L${w - 4} ${y(.24)}L${w - 20} ${y(.2)}Z`, gri) + L(`M0 ${y(.08)}C40 ${y(.08)} 60 ${y(.1)} ${w - 6} ${y(.14)}`)))
+    S.push(og(F(G[0], lum, d * 1.4) + M(G[1], gri, d * 1.3) + M(G[2], inch, d * 1.3) + plasa(...{ compacta: [50, 58, .42, .18, 5, 8], sedan: [40, 62, .48, .14, 7, 0], limuzina: [44, 52, .3, .12, 4, 9], suv: [50, 56, .28, .1, 4, 7] }[tip]) + (tip === 'limuzina' || tip === 'suv' ? L(G[3]) : '') + mic(G[0], { compacta: [68, .665], sedan: [72, .64], limuzina: [75, .675], suv: [74, .72] }[tip])  + F(`M${w - 24} ${y(.36)}L${w - 5} ${y(.44)}L${w - 4} ${y(.24)}L${w - 20} ${y(.2)}Z`, gri) + L(`M${w - 21} ${y(.33)}L${w - 6.500} ${y(.4)}M${w - 20} ${y(.27)}L${w - 6} ${y(.32)}`) + L(`M0 ${y(.08)}C40 ${y(.08)} 60 ${y(.1)} ${w - 6} ${y(.14)}`)))
     S.push(F(`M-26 ${y(.46)}H26V${r1(-g - k * .46 + 11)}H-26Z`, '#fff'))
   } else {
     const G = { // stop, linia portbagajului, detaliu
@@ -37,7 +40,7 @@ export function masina(tip, spate, D, d) { // D: grosimea conturului, d: a detal
       sedan: [`M42 ${y(.75)}L${w - 4} ${y(.81)}L${w - 2} ${y(.68)}L${w - 12} ${y(.62)}L46 ${y(.64)}Z`, `M${p + 2} ${y(.94)}C62 ${y(.96)} 30 ${y(.98)} 0 ${y(.98)}M${p - 6} ${y(.94)}C${p - 6} ${y(.8)} 56 ${y(.6)} 54 ${y(.4)}H0`, `M0 ${y(.72)}H40`],
       limuzina: [`M48 ${y(.76)}C60 ${y(.8)} ${w - 14} ${y(.82)} ${w - 4} ${y(.78)}L${w - 3} ${y(.66)}C${w - 18} ${y(.62)} 62 ${y(.62)} 50 ${y(.64)}Z`, `M${p + 3} ${y(.94)}C66 ${y(.97)} 32 ${y(.99)} 0 ${y(.99)}M${p - 6} ${y(.94)}C${p - 6} ${y(.8)} 60 ${y(.58)} 58 ${y(.38)}H0`, `M0 ${y(.73)}H46M0 ${y(.7)}H46`],
       suv: [`M${w - 22} ${y(.9)}L${w - 4} ${y(.86)}L${w - 2} ${y(.6)}L${w - 26} ${y(.58)}Z`, `M${p - 4} ${-gj}C${p} ${y(.8)} 62 ${y(.6)} 60 ${y(.34)}H0`, `M0 ${y(.7)}H${w - 25}M0 ${y(.64)}H${w - 25}`] }[tip]
-    S.push(og(L(G[1]) + F(G[0], '#f3d9d7', d * 1.4) + L(G[2]) + L(`M0 ${y(.34)}C40 ${y(.34)} 70 ${y(.36)} ${w - 2} ${y(.42)}`) + M(`M0 ${y(.2)}H52L58 ${y(.02)}H0`, inch, d) + F(`M${w - 26} ${y(.24)}H${w - 8}V${y(.19)}H${w - 27}Z`, gri) + F(`M36 ${y(.09)}H50V${y(.03)}H37Z`, '#fff')))
+    S.push(og(L(G[1]) + F(G[0], '#fff', d * 1.4) + L(G[2]) + mic(G[0], { compacta: [70, .725], sedan: [66, .71], limuzina: [70, .715], suv: [80, .735] }[tip]) + L(`M0 ${y(.34)}C40 ${y(.34)} 70 ${y(.36)} ${w - 2} ${y(.42)}`) + M(`M0 ${y(.2)}H52L58 ${y(.02)}H0`, inch, d * 1.3) + plasa(52, 58, .2, .02, 3, 0) + F(`M${w - 26} ${y(.24)}H${w - 8}V${y(.19)}H${w - 27}Z`, gri) + F(`M36 ${y(.09)}H50V${y(.03)}H37Z`, '#fff')))
     S.push(F(`M-26 ${y(.57)}H26V${r1(-g - k * .57 + 11)}H-26Z`, '#fff'), L(`M-14 ${-h + 7}H14`), tip === 'compacta' || tip === 'suv' ? L(`M0 ${-gj - 5}L-24 ${-gj - 11}`) : '')
   }
   return S.join('')
