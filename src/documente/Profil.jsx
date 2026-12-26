@@ -1,6 +1,7 @@
 // Instrumentul „Profile stradale”: listă de elemente → planșă la scară → PNG
 import React, { useState, useMemo } from 'react'
 import { ELEMENTE, STRATURI, NUME_STRAT, MODELE, profil, profilNou, cheieStrat, latime, nr } from './profil.js'
+import { MASINI } from './siluete.js'
 import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
 import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 
@@ -57,7 +58,8 @@ export default function Profil({ P, schimba, stare, inapoi, T, inp, btn, card, m
           <select aria-label={`Elementul ${k + 1}`} id={`pe-${k}-t`} value={e.t} onChange={q => pune(p => { const a = p.el[k], v = ELEMENTE[a.t].w; a.t = q.target.value; if (!a.w || a.w === v) a.w = ELEMENTE[a.t].w })} style={inp}>{Object.entries(ELEMENTE).map(([v, x]) => <option key={v} value={v}>{x.l}</option>)}</select>
           <input aria-label={`Lățimea elementului ${k + 1}, în metri`} id={`pe-${k}-w`} inputMode="decimal" placeholder="metri" value={e.w} onChange={q => pune(p => { p.el[k].w = q.target.value })} style={inp} /></div>
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}><input aria-label={`Alt nume pentru elementul ${k + 1}`} placeholder="Alt nume (opțional)" value={e.n} onChange={q => pune(p => { p.el[k].n = q.target.value })} style={{ ...inp, flex: 1, minWidth: 0 }} />
-            <button aria-label="Mută spre stânga" disabled={!k} onClick={() => muta(-1)} style={{ ...mic2, opacity: k ? 1 : .4 }}>↑</button><button aria-label="Mută spre dreapta" disabled={k === D.el.length - 1} onClick={() => muta(1)} style={{ ...mic2, opacity: k < D.el.length - 1 ? 1 : .4 }}>↓</button><button aria-label="Șterge elementul" onClick={() => pune(p => { p.el.splice(k, 1) })} style={mic2}>×</button></div></div>) })}
+            <button aria-label="Mută spre stânga" disabled={!k} onClick={() => muta(-1)} style={{ ...mic2, opacity: k ? 1 : .4 }}>↑</button><button aria-label="Mută spre dreapta" disabled={k === D.el.length - 1} onClick={() => muta(1)} style={{ ...mic2, opacity: k < D.el.length - 1 ? 1 : .4 }}>↓</button><button aria-label="Șterge elementul" onClick={() => pune(p => { p.el.splice(k, 1) })} style={mic2}>×</button></div>
+          {['banda', 'parcare'].includes(e.t) && D.siluete !== false && <select aria-label={`Mașina din elementul ${k + 1}`} id={`pe-${k}-v`} value={e.v || ''} onChange={q => pune(p => { p.el[k].v = q.target.value })} style={{ ...inp, marginTop: 8 }}><option value="">Mașină: aleasă automat</option>{Object.entries(MASINI).map(([v, l]) => <option key={v} value={v}>Mașină: {l.toLowerCase().replace('suv', 'SUV')}</option>)}<option value="fara">Fără mașină</option></select>}</div>) })}
       <button onClick={() => pune(p => { p.el.push({ t: 'trotuar', w: ELEMENTE.trotuar.w, n: '' }) })} style={btn()}>Adaugă element</button>
       <div style={{ ...mic, margin: '16px 0 6px' }}>Pornește de la un model:</div><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{Object.keys(MODELE).map(m => <button key={m} onClick={() => model(m)} style={btn()}>{m}</button>)}</div>
 
