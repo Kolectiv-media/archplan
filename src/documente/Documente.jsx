@@ -1,6 +1,6 @@
 // Fila „Documente”: datele se scriu o dată pe proiect și ajung în toate documentele
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII, propus, randuri } from './campuri.js'
+import { VECHI, FOC_VECHI, TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII, propus, randuri } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord, cuFont } from './word.js'
 import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
@@ -8,13 +8,17 @@ import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 import { coerenta, amprenta, stareText, neatins } from './coerenta.js'
 import Indicatori from './Indicatori.jsx'
 import Profil from './Profil.jsx'
+import ActeProiect from '../legislatie/ActeProiect.jsx'
+import { useLegislatie } from '../legislatie/date.js'
+import { inText, toate, stare as stareAct, OK as INVIG, VIITOR } from '../legislatie/acte.js'
 import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
 const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, prof: P.prof, mod: Date.now() })
 
-export default function Documente({ project, onSave, T }) {
+export default function Documente({ project, onSave, T, legislatie, onMemorii, onLegislatie }) {
+  const { L } = useLegislatie()
   const [P, setP] = useState(() => fisa(project))
   const [act, setAct] = useState(() => citesteAct(project.id))
   const PA = useMemo(() => ({ ...P, act }), [P, act])   // doar pentru cerere; P e ce se salvează
@@ -54,6 +58,13 @@ export default function Documente({ project, onSave, T }) {
   const btn = (plin) => ({ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: `1px solid ${plin ? T.accent : T.border}`, background: plin ? T.accent : 'transparent', color: plin ? '#fff' : T.text, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' })
   const card = { background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: 14 }
   const mic = { fontSize: 13, color: T.textMd }
+
+  // ── Fila „Legislație” ──
+  if (legislatie) {
+    if (P.cat === 'design') return <p style={{ padding: 16, fontSize: 15, color: T.textMd }}>Pentru design interior nu sunt încă șabloane de memoriu, deci nu avem unde să trecem actele.</p>
+    const urb = P.cat === 'urbanism', camp = urb ? 'p_baza' : 'acte', d = urb ? 'pud' : 'arh'
+    return <ActeProiect {...{ P, schimba, L, T, btn, mic, camp }} stareSalvare={stare} text={val(CAMP[camp], P)} fel={urb ? 'urb' : 'arh'} ctx={{ vechi: urb && P.v.p_regim === VECHI, focVechi: !urb && P.v.foc_reg === FOC_VECHI, locuinta: P.tip === 'locuinta' }} vezi={() => { setDoc(d); setSect(sectiuni(d, P)[0].id); setMod('doc'); onMemorii?.() }} />
+  }
 
   // ── Lista documentelor ──
   if (!doc) return (
@@ -178,6 +189,7 @@ export default function Documente({ project, onSave, T }) {
           : f.k === 'sel' ? <select id={id} value={v} onChange={e => set(e.target.value)} style={inp}>{f.o.map(o => <option key={o} value={o}>{o || 'Alege'}</option>)}</select>
           : <input id={id} type={f.k === 'date' ? 'date' : 'text'} inputMode={f.k === 'num' ? 'decimal' : undefined} value={v} onChange={e => set(e.target.value)} style={inp} />}
         {f.h && <div style={{ ...mic, marginTop: 4 }}>{f.h}</div>}{nota}
+        {(f.id === 'acte' || f.id === 'p_baza') && onLegislatie && <button onClick={onLegislatie} style={{ ...btn(), marginTop: 6, marginRight: 8 }}>Alege din Legislație</button>}
         {laZi(f)}{sug && !v && <button onClick={() => schimba(n => propune(n, f))} style={{ ...btn(), marginTop: 6 }}>Folosește textul propus</button>}
       </div>)
   }
@@ -194,7 +206,8 @@ export default function Documente({ project, onSave, T }) {
       setMsg('Fișier descărcat')
     } catch (e) { console.error('docx:', e); setMsg('Fișierul nu a putut fi creat. Încearcă din nou') }
   }
-  const ORD = ['err', 'warn', 'ok'], ver = [...verificari(doc, PA), ...coerenta(doc, P)].sort((a, b) => ORD.indexOf(a.c) - ORD.indexOf(b.c))
+  const citate = doc === 'arh' || doc === 'pud' ? inText(val(CAMP[doc === 'pud' ? 'p_baza' : 'acte'], P), toate(L)).map(a => ({ a, s: stareAct(a, L) })).filter(x => x.s.s !== INVIG).map(({ a, s }) => ({ c: 'warn', t: s.s === VIITOR ? `${a.n} devine obligatoriu la 21.12.2028. Îl citezi doar dacă îl cere tema de proiectare` : s.f === 'red' ? `${a.n} nu mai este în vigoare, dar este citat în memoriu` : `${a.n} nu este confirmat ca fiind în vigoare. Verifică-l înainte să depui memoriul` })) : []
+  const ORD = ['err', 'warn', 'ok'], ver = [...verificari(doc, PA), ...coerenta(doc, P), ...citate].sort((a, b) => ORD.indexOf(a.c) - ORD.indexOf(b.c))
   const nev = ver.filter(x => x.c !== 'ok').length
 
   return (

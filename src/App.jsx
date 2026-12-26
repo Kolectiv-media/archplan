@@ -7,7 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, LogOut, MessageSquare, Send, Paperclip,
   AtSign, Hash, Users, UserPlus, Trash2, CheckSquare, Zap, Flame,
   Droplets, Radio, Leaf, ChevronDown, MoreVertical, Lock
-} from "lucide-react";
+, BookOpen } from "lucide-react";
 import { useAuth } from './hooks/useAuth.jsx'
 import { COMPANY } from './lib/constants.js'
 import LoginPage from './pages/LoginPage.jsx'
@@ -21,6 +21,7 @@ import PinGate from './components/PinGate.jsx'
 import Contract, { Financiar } from './components/Contract.jsx'
 
 const Oferte = lazy(() => import('./oferte/Oferte.jsx'))
+const Legislatie = lazy(() => import('./legislatie/Legislatie.jsx'));
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 /* ─── THEME ─────────────────────────────────────────────────────────────────── */
@@ -1026,6 +1027,7 @@ const TABS=[
   {id:"avize",       label:"Avize",        I:Building2},
   {id:"specialitati",label:"Specialități", I:CheckSquare},
   {id:"documente",   label:"Memorii și cereri", I:FileText},
+  {id:"legislatie",  label:"Legislație",   I:BookOpen},
   {id:"gantt",       label:"Timeline",     I:BarChart2},
   {id:"chat",        label:"Chat",         I:MessageSquare},
   {id:"contract",    label:"Contract",     I:FileText,    locked:true},
@@ -1546,7 +1548,7 @@ export default function App(){
   const location = useLocation()
   const _pp = location.pathname.split('/').filter(Boolean)
   const _rawKey = _pp[0]==='p' && _pp[1] ? _pp[1] : null
-  const VALID_TABS = new Set(['faze','avize','specialitati','documente','gantt','chat','contract'])
+  const VALID_TABS = new Set(['faze','avize','specialitati','documente','legislatie','gantt','chat','contract'])
   const tab = (_rawKey && _pp[2] && VALID_TABS.has(_pp[2])) ? _pp[2] : 'faze'
 
   const [projects,setProjects]=useState([]);
@@ -2040,6 +2042,7 @@ export default function App(){
                 {id:'avize',       label:'Avize',       color:'#58a6ff'},
                 {id:'mesaje',      label:noi?`Mesaje (${noi})`:'Mesaje', color:'#58a6ff'},
                 {id:'oferte',      label:'Oferte',      color:'#f0883e'},
+                {id:'legislatie',  label:'Legislație',  color:'#58a6ff'},
                 {id:'financiar',   label:'Financiar',   color:'#d29922', locked:true},
               ].map(s=>(
                 <button key={s.id} onClick={()=>s.locked?requirePin(()=>setNavSection(s.id),'Secțiunea financiară este protejată.'):setNavSection(s.id)}
@@ -2306,7 +2309,7 @@ export default function App(){
                 <div style={{fontSize:13,color:T.textDim}}>Studio Office Kolectiv — {fmt(TODAY)}</div>
               </div>
               {/* KPIs */}
-              <div style={{display:navSection==="mesaje"?"none":"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
+              <div style={{display:navSection==="mesaje"||navSection==="legislatie"?"none":"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
                 {[
                   {l:"Total proiecte", v:projects.length,                                          c:T.accent, I:Layers,       ns:'toate'},
                   {l:"Active",         v:projects.filter(p=>pctOf(p.phases)<100).length,           c:T.amber,  I:Clock,        ns:'active'},
@@ -2337,6 +2340,8 @@ export default function App(){
                     <Notificari user={user} T={T} toast={m=>showToast(m,T.green)} scurt/>
                     <div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:'hidden'}}><Mesaje key={mesPid} pid={mesPid} proiecte={allProjects} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 230px))" onMesajNou={playMsgBeep} onDeschide={id=>navTo(id,'chat',null)}/></div>
                   </div>
+                ) : navSection==='legislatie' ? (
+                  <Suspense fallback={<div style={{color:T.textMd}}>Se încarcă…</div>}><Legislatie user={user} T={T} proiecte={projects} onProiect={p=>{setNavSection('toate');navTo(p.id,'legislatie',null)}}/></Suspense>
                 ) : navSection==='oferte' ? (
                   <Suspense fallback={<div style={{color:T.textMd}}>Se încarcă…</div>}>
                     <Oferte user={user} T={T} deschis={adminUnlocked} cereCod={fn=>requirePin(fn,'Scrie codul pentru Tarife.')} toast={m=>showToast(m,T.green)}
@@ -2486,7 +2491,7 @@ export default function App(){
                     </div>
                   </div>
                   <div style={{display:"flex",background:T.sidebar,borderRadius:8,padding:3,border:`1px solid ${T.border}`,gap:2}}>
-                    {TABS.filter(t=>!ro||!['documente','contract'].includes(t.id)).map(t=>(
+                    {TABS.filter(t=>!ro||!['documente','legislatie','contract'].includes(t.id)).map(t=>(
                       <button key={t.id} onClick={()=>t.locked?requirePin(()=>switchTab(t.id),`Tabul "${t.label}" este protejat.`):switchTab(t.id)}
                         style={{display:"flex",alignItems:"center",gap:5,background:tab===t.id?T.panel:"transparent",border:`1px solid ${tab===t.id?T.border:"transparent"}`,borderRadius:6,padding:"5px 11px",color:tab===t.id?T.text:T.textDim,cursor:"pointer",fontSize:11,fontWeight:tab===t.id?600:400,fontFamily:"inherit",transition:"all .12s"}}>
                         {t.locked&&!adminUnlocked?<Lock size={11}/>:<t.I size={12}/>}{t.label}
@@ -2561,7 +2566,7 @@ export default function App(){
                   </div>
                 </div>
               )}
-              {tab==="documente"&&!ro&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
+              {(tab==="documente"||tab==="legislatie")&&!ro&&<Suspense fallback={<div style={{padding:16,color:T.textMd}}>Se încarcă…</div>}><Documente key={sel.id} legislatie={tab==="legislatie"} onMemorii={()=>switchTab('documente')} onLegislatie={()=>switchTab('legislatie')} project={sel} T={T} onSave={d=>{const pid=sel.id;setProjects(ps=>ps.map(p=>p.id!==pid?p:{...p,documente:d}));return updateProject(sel._isCollab?sel.ownerUid:user.uid,pid,{documente:d})}}/></Suspense>}
               {tab==="chat"&&<div style={{border:`1px solid ${T.border}`,borderRadius:10,overflow:"hidden"}}><ChatProiect key={sel.id} project={sel} user={user} T={T} toast={m=>showToast(m,T.green)} citit={citit} inaltime="max(420px,calc(100vh - 270px))" onMesajNou={playMsgBeep}/></div>}
               {tab==="contract"&&(sel._isCollab
                 ? <div style={{padding:16,color:T.textMd}}>Contractul e vizibil doar titularului proiectului.</div>

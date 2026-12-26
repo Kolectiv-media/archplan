@@ -6,7 +6,7 @@ import {
   CheckCircle, Clock, Circle, AlertCircle, FileText, Trash2,
   UserPlus, Users, Bell, CalendarDays, Share2, BarChart2,
   Zap, Flame, Droplets, Radio, Leaf, Map, MoreHorizontal, Lock, Wallet, Receipt, MessageCircle
-} from 'lucide-react'
+, BookOpen } from 'lucide-react'
 import { useAuth } from './hooks/useAuth.jsx'
 import { useTheme } from './hooks/useTheme.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -29,6 +29,7 @@ import Contract, { Financiar } from './components/Contract.jsx'
 import TimelineMobil from './components/TimelineMobil.jsx'
 
 const Oferte = lazy(() => import('./oferte/Oferte.jsx'))
+const Legislatie = lazy(() => import('./legislatie/Legislatie.jsx'))
 const Documente = lazy(() => import('./documente/Documente.jsx'))
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -200,7 +201,7 @@ const inp = T => ({
 // ════════════════════════════════════════════════════════════════════════════
 
 // ── ProjectList ───────────────────────────────────────────────────────────────
-function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare, citit, echipe }) {
+function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew, user, T, toast, onAcceptInv, onDeclineInv, onInvite, onShare, citit, echipe, onLegislatie }) {
   const [q, setQ] = useState('')
   const [menuProjId, setMenuProjId] = useState(null)
 
@@ -216,14 +217,17 @@ function ProjectList({ projects, collabProjects, myInvitations, onSelect, onNew,
     <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
       {/* Search */}
       <div style={{ padding: '12px 16px 8px', position: 'sticky', top: 0, background: '#0d0f12', zIndex: 10, borderBottom: `1px solid ${T.border}` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: '8px 12px' }}>
+        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, background: T.panel, border: `1px solid ${T.border}`, borderRadius: 10, padding: '8px 12px' }}>
           <Search size={16} color={T.textDim} />
-          <input
+          <input aria-label="Caută proiect"
             value={q} onChange={e => setQ(e.target.value)}
             placeholder="Caută proiect…"
             style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: T.text, fontSize: 14, fontFamily: 'inherit' }}
           />
           {q && <button onClick={() => setQ('')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }}><X size={14} color={T.textDim} /></button>}
+        </div>
+        <button onClick={onLegislatie} style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 7, padding: '0 13px', border: `1px solid ${T.accent}`, borderRadius: 10, background: T.accentBg, color: T.accent, fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', flex: 'none' }}><BookOpen size={17} />Legislație</button>
         </div>
       </div>
 
@@ -797,7 +801,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cere
     { id: 'faze', label: 'Faze' },
     { id: 'avize', label: 'Avize' },
     { id: 'specialitati', label: 'Specialități' },
-    ...(project._isCollab ? [] : [{ id: 'documente', label: 'Memorii și cereri' }]),
+    ...(project._isCollab ? [] : [{ id: 'documente', label: 'Memorii și cereri' }, { id: 'legislatie', label: 'Legislație' }]),
     { id: 'timeline', label: 'Timeline' },
     { id: 'chat', label: 'Chat' },
     ...(project._isCollab ? [] : [{ id: 'contract', label: 'Contract', cod: true }]),
@@ -872,7 +876,7 @@ function ProjectDetail({ project, user, T, toast, onBack, onShare, deschis, cere
         {tab === 'faze' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><FazeTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
         {tab === 'avize' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><AvizeTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
         {tab === 'specialitati' && <fieldset className="numai-citire" disabled={ro} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><SpecialitatiTab project={project} ownerUid={ownerUid} T={T} toast={toast} /></fieldset>}
-        {tab === 'documente' && <Suspense fallback={<div style={{ padding: 16, color: T.textMd }}>Se încarcă…</div>}><Documente key={project.id} project={project} onSave={d => updateProject(ownerUid, project.id, { documente: d })} T={T} /></Suspense>}
+        {(tab === 'documente' || tab === 'legislatie') && <Suspense fallback={<div style={{ padding: 16, color: T.textMd }}>Se încarcă…</div>}><Documente key={project.id} legislatie={tab === 'legislatie'} onMemorii={() => setTab('documente')} onLegislatie={() => setTab('legislatie')} project={project} onSave={d => updateProject(ownerUid, project.id, { documente: d })} T={T} /></Suspense>}
         {tab === 'timeline' && <TimelineMobil phases={phases} azi={localDate()} culori={CULORI_FAZE} T={T} />}
         {tab === 'contract' && (deschis
           ? <Contract key={project.id} project={project} onSave={d => updateProject(user.uid, project.id, d)} T={T} />
@@ -1697,6 +1701,7 @@ export default function MobileApp() {
               myInvitations={myInvitations}
               citit={citit}
               echipe={echipe}
+              onLegislatie={() => setView('legislatie')}
               onSelect={handleSelectProject}
               onNew={() => setShowNewProj(true)}
               user={user}
@@ -1714,6 +1719,8 @@ export default function MobileApp() {
               <div style={{ padding: '0 12px', flex: 'none' }}><Notificari user={user} T={T} toast={toast} scurt /></div>
               <div style={{ flex: 1, minHeight: 0 }}><Mesaje key={mesPid} faraMargine pid={mesPid} proiecte={toate} user={user} T={T} toast={toast} citit={citit} onDeschide={id => handleSelectProject({ id })} /></div>
             </div>
+          ) : view === 'legislatie' ? (
+            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}><Suspense fallback={<div style={{ color: T.textMd }}>Se încarcă…</div>}><Legislatie user={user} T={T} proiecte={projects} onProiect={p => handleSelectProject(p, 'legislatie')} onBack={() => setView('projects')} /></Suspense></div>
           ) : view === 'oferte' ? (
             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
               <Suspense fallback={<div style={{ color: T.textMd }}>Se încarcă…</div>}>
@@ -1760,7 +1767,7 @@ export default function MobileApp() {
               style={{
                 flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
                 background: 'none', border: 'none', cursor: 'pointer',
-                color: view === tab.id ? T.accent : T.textDim, padding: '0 4px',
+                color: view === tab.id || (view === 'legislatie' && tab.id === 'projects') ? T.accent : T.textDim, padding: '0 4px',
                 minHeight: 44, fontFamily: 'inherit'
               }}
             >
