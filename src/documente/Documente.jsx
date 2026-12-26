@@ -1,13 +1,14 @@
 // Fila „Documente”: datele se scriu o dată pe proiect și ajung în toate documentele
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc } from './campuri.js'
+import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
+import Indicatori from './Indicatori.jsx'
 import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
-const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, mod: Date.now() })
+const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, mod: Date.now() })
 
 export default function Documente({ project, onSave, T }) {
   const [P, setP] = useState(() => fisa(project))
@@ -53,9 +54,12 @@ export default function Documente({ project, onSave, T }) {
   // ── Lista documentelor ──
   if (!doc) return (
     <div style={{ padding: 16, maxWidth: 1000 }}>
-      <p style={{ ...mic, margin: '0 0 14px', fontSize: 14 }}>Alege ce vrei să generezi. Datele comune se scriu o singură dată și apar peste tot.</p>
+      <div role="group" aria-label="Categoria" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 6, marginBottom: 14, maxWidth: 520 }}>
+        {Object.entries(CATEGORII).map(([k, c]) => <button key={k} aria-pressed={P.cat === k} onClick={() => P.cat !== k && schimba(n => { n.cat = k })} style={{ ...btn(P.cat === k), padding: '8px 4px' }}>{c.t}</button>)}
+      </div>
+      {!CATEGORII[P.cat].d.length ? <p style={{ fontSize: 15, color: T.textMd }}>Pentru design interior nu sunt încă șabloane.</p> : <p style={{ ...mic, margin: '0 0 14px', fontSize: 14 }}>Alege ce vrei să generezi. Datele comune se scriu o singură dată și apar peste tot.</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 10 }}>
-        {Object.entries(DOCUMENTE).map(([k, d]) => {
+        {CATEGORII[P.cat].d.map(k => [k, DOCUMENTE[k]]).map(([k, d]) => {
           const n = lipsa(P, k).length
           return (
             <button key={k} onClick={() => { setDoc(k); setSect(sectiuni(k, P)[0].id); setMod('date') }} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
@@ -64,8 +68,15 @@ export default function Documente({ project, onSave, T }) {
               <div style={{ fontSize: 13, fontWeight: 600, color: n ? T.amber : T.green }}>{n ? `${n} date de completat` : 'Complet'}</div>
             </button>)
         })}
+        {P.cat === 'urbanism' && <button onClick={() => setDoc('ind')} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>Indicatori urbanistici</div>
+          <div style={{ ...mic, margin: '4px 0 10px' }}>POT, CUT și ce este admis: acum, propus și rezultat</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Tabel Excel</div>
+        </button>}
       </div>
     </div>)
+
+  if (doc === 'ind') return <Indicatori {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} />
 
   const S = sectiuni(doc, P), i = Math.max(0, S.findIndex(s => s.id === sect)), s = S[i]
   const mergi = id => { setSect(id); setMod('date'); sus.current?.scrollIntoView({ block: 'start' }) }

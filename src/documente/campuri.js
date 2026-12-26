@@ -1,6 +1,7 @@
 // Câmpurile documentelor. Un câmp se scrie o dată și apare în toate documentele care îl folosesc.
 // k: tip control; r: obligatoriu; ty: doar pentru aceste tipuri; ex: doar la intervenții pe construcții existente;
 // cand: condiție; sug: text propus. În secțiuni, un text simplu trimite la un câmp definit în altă parte.
+import {citesteInd} from './ind-date.js';
 import {AUTO,LUCRARI_AC,ANEXE_AC,UTIL_AC,areEx,interv} from './autorizare-auto.js';
 export const FOC_NOU='P 118/1-2025',FOC_VECHI='P 118-1999, proiect exceptat';
 export const TIPURI={locuinta:'Locuință',hala:'Hală',birouri:'Birouri',comercial:'Spațiu comercial / alt tip'};
@@ -378,6 +379,7 @@ export const DOCUMENTE={
  arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARH.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
  ac:{t:'Cerere autorizație de construire și anexă',d:'Formularul oficial F_A_01, completat din memoriul de arhitectură',s:['ac_mem','ac_cer','ac_ech','ac_anx','ac_fisa','ac_cap','sol','imob'],titlu:'CERERE'},
  pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, după Ordinul 1.022/2026',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
+export const CATEGORII={arhitectura:{t:'Arhitectură',d:['cerere','memcu','arh','ac']},urbanism:{t:'Urbanism',d:['cerere','memcu','pud']},design:{t:'Design interior',d:[]}};
 export const activ=(f,P)=>(!f.ty||f.ty.includes(P.tip))&&(!f.ex||P.v.lucrare!==NOU)&&(!f.cand||f.cand(P.v));
 // Datele imobilului care apar în memoriu, dar nu și în formularul cererii
 export const OFICIALE=['cerere','ac'];
@@ -397,7 +399,7 @@ export function fisa(project){
  for(const f of Object.values(CAMP))if(f.v&&v[f.id]===undefined)v[f.id]=f.v;
  const pre={denumire:project.name,beneficiar:project.client,localitate:project.location};
  for(const k in pre)if(v[k]===undefined&&pre[k])v[k]=pre[k];
- return{tip:d.tip||'locuinta',v,
+ return{tip:d.tip||'locuinta',cat:CATEGORII[d.cat]?d.cat:CATEGORII[project.type]?project.type:'arhitectura',ind:citesteInd(d.ind),v,
   vecini:VEC.map((n,i)=>({c:'',l:'',d:'',r:n==='Sud'?'stradă':n==='Nord'?'spate':'lateral',...(arr(d.vecini)[i]||{}),n})),
   niv:arr(d.niv).length?arr(d.niv).map(n=>({n:n.n||'',a:n.a||'',cut:!!n.cut,inc:arr(n.inc).map(x=>({n:'',a:'',p:'',...x}))})):[{n:'Parter',a:'',cut:true,inc:[{n:'',a:'',p:''}]}],
   bil:arr(d.bil).length?arr(d.bil).map(b=>({n:'',ex:'',pr:'',...b})):['Construcții','Circulații carosabile și parcaje','Circulații pietonale','Spații verzi','Teren cedat domeniului public'].map(n=>({n,ex:'',pr:''})),
