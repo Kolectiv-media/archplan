@@ -5,12 +5,13 @@ import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord, cuFont } from './word.js'
 import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
 import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
+import { coerenta, amprenta, stareText, neatins } from './coerenta.js'
 import Indicatori from './Indicatori.jsx'
 import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
-const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, mod: Date.now() })
+const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, mod: Date.now() })
 
 export default function Documente({ project, onSave, T }) {
   const [P, setP] = useState(() => fisa(project))
@@ -87,6 +88,11 @@ export default function Documente({ project, onSave, T }) {
   const mini = (id, l, el) => <label htmlFor={id} style={{ ...mic, display: 'block' }}>{l}{el}</label>
   const doi = { display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }
 
+  const propune = (n, f) => { const t = propus(f, P); n.v[f.id] = t; n.sg = { ...n.sg, [f.id]: amprenta(t) } }
+  const laZi = f => stareText(f, P) && <div role="status" style={{ margin: '6px 0' }}><div style={{ fontSize: 13, color: T.amber, marginBottom: 6 }}>Datele proiectului s-au schimbat de când a fost propus textul.</div>
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => (neatins(f, P) || window.confirm('Ai modificat textul. Îl înlocuiești cu varianta nouă?')) && schimba(n => propune(n, f))} style={btn()}>Actualizează</button>
+      <button onClick={() => schimba(n => { n.sg = { ...n.sg, [f.id]: amprenta(propus(f, P)) } })} style={btn()}>E corect așa</button></div></div>
+
   const camp = (f, k) => {
     if (f.g) return <h4 key={k} style={{ fontSize: 15, margin: '22px 0 12px', paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>{f.g}</h4>
     if (f.k === 'act') { if (!OFICIALE.includes(doc)) return null; const gr = cnpGresit(act.cnp), v = P.v, cine = v.sol_calitate === 'împuternicit al titularului' ? v.sol_imput : v.sol_tip === 'Firmă' ? v.sol_reprez : v.beneficiar; return (
@@ -157,7 +163,7 @@ export default function Documente({ project, onSave, T }) {
       <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '18px 0 4px' }}>{f.l}<span style={{ ...mic, fontWeight: 400 }}> (opțional)</span></h4>{f.h && <div style={{ ...mic, marginBottom: 8 }}>{f.h}</div>}
         {Q.map((r, a) => <div key={a} style={{ ...card, marginBottom: 8, ...doi }}>{f.cap.map((c, i) => <div key={i} style={{ gridColumn: f.w[i] > 34 ? '1/3' : undefined }}>{mini(`${id}-${a}-${i}`, c, f.w[i] > 34 ? <textarea id={`${id}-${a}-${i}`} rows={2} value={r[i] || ''} onChange={e => pune(Q.map((q, z) => z === a ? Object.assign([...q], { [i]: e.target.value }) : q))} style={{ ...inp, resize: 'vertical' }} /> : <input id={`${id}-${a}-${i}`} value={r[i] || ''} onChange={e => pune(Q.map((q, z) => z === a ? Object.assign([...q], { [i]: e.target.value }) : q))} style={inp} />)}</div>)}
           <button onClick={() => pune(Q.filter((_, z) => z !== a))} style={{ ...btn(), justifySelf: 'start' }}>Șterge rândul</button></div>)}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => pune([...Q, f.cap.map(() => '')])} style={btn()}>Adaugă rând</button>{!Q.length && propus(f, P) && <button onClick={() => set(propus(f, P))} style={btn()}>Folosește tabelul propus</button>}</div></div>) }
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => pune([...Q, f.cap.map(() => '')])} style={btn()}>Adaugă rând</button>{!Q.length && propus(f, P) && <button onClick={() => schimba(n => propune(n, f))} style={btn()}>Folosește tabelul propus</button>}</div>{laZi(f)}</div>) }
     const sug = propus(f, P)
     return (
       <div key={k} style={{ marginBottom: 16 }}>{eticheta(id, f.l, !f.r && f.k !== 'sel')}
@@ -165,7 +171,7 @@ export default function Documente({ project, onSave, T }) {
           : f.k === 'sel' ? <select id={id} value={v} onChange={e => set(e.target.value)} style={inp}>{f.o.map(o => <option key={o} value={o}>{o || 'Alege'}</option>)}</select>
           : <input id={id} type={f.k === 'date' ? 'date' : 'text'} inputMode={f.k === 'num' ? 'decimal' : undefined} value={v} onChange={e => set(e.target.value)} style={inp} />}
         {f.h && <div style={{ ...mic, marginTop: 4 }}>{f.h}</div>}{nota}
-        {sug && !v && <button onClick={() => set(sug)} style={{ ...btn(), marginTop: 6 }}>Folosește textul propus</button>}
+        {laZi(f)}{sug && !v && <button onClick={() => schimba(n => propune(n, f))} style={{ ...btn(), marginTop: 6 }}>Folosește textul propus</button>}
       </div>)
   }
 
@@ -181,7 +187,8 @@ export default function Documente({ project, onSave, T }) {
       setMsg('Fișier descărcat')
     } catch (e) { console.error('docx:', e); setMsg('Fișierul nu a putut fi creat. Încearcă din nou') }
   }
-  const nev = verificari(doc, PA).filter(x => x.c !== 'ok').length
+  const ORD = ['err', 'warn', 'ok'], ver = [...verificari(doc, PA), ...coerenta(doc, P)].sort((a, b) => ORD.indexOf(a.c) - ORD.indexOf(b.c))
+  const nev = ver.filter(x => x.c !== 'ok').length
 
   return (
     <div ref={sus} style={{ padding: 16, maxWidth: 900, color: T.text }}>
@@ -201,7 +208,7 @@ export default function Documente({ project, onSave, T }) {
         {(doc === 'arh' || s.id === 'ac_mem') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '12px 0 0' }}>{Object.entries(TIPURI).map(([k, l]) => <button key={k} aria-pressed={P.tip === k} onClick={() => schimba(n => { n.tip = k })} style={btn(P.tip === k)}>{l}</button>)}</div>}
         {s.f.some(f => f.lung) && <div style={{ ...card, marginTop: 14 }}>
           <div style={{ fontSize: 14, marginBottom: 10 }}>Câmpurile de aici sunt opționale și apar în memoriu doar dacă sunt completate. Textele propuse sunt generale: citește-le și adaptează-le proiectului.</div>
-          {(() => { const L = s.f.filter(f => f.lung && f.sug && activ(f, P) && !String(P.v[f.id] ?? '').trim() && propus(f, P)); return L.length ? <button onClick={() => schimba(n => { L.forEach(f => { n.v[f.id] = propus(f, P) }) })} style={btn(true)}>Completează {L.length} texte propuse</button> : <div style={mic}>Textele propuse sunt completate.</div> })()}</div>}
+          {(() => { const L = s.f.filter(f => f.lung && f.sug && activ(f, P) && !String(P.v[f.id] ?? '').trim() && propus(f, P)); return L.length ? <button onClick={() => schimba(n => { L.forEach(f => propune(n, f)) })} style={btn(true)}>Completează {L.length} texte propuse</button> : <div style={mic}>Textele propuse sunt completate.</div> })()}</div>}
         <div style={{ marginTop: 18 }}>{s.f.map(camp)}</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
           {i ? <button onClick={() => mergi(S[i - 1].id)} style={btn()}>Înapoi</button> : <span />}
@@ -213,7 +220,7 @@ export default function Documente({ project, onSave, T }) {
 {OFICIALE.includes(doc) ? <Oficial key={doc} tip={doc} P={PA} T={T} lipsa={lipsa(P, doc)} mergi={mergi} /> : <Foaie P={P} doc={doc} onGol={t => { const f = lipsa(P, doc).find(x => x.l.replace(/ \(.*?\)$/, '') === t); if (f) mergi(f.sect) }} />}</>}
 
       {mod === 'ver' && <>
-        {verificari(doc, PA).map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
+        {ver.map((x, j) => <div key={j} style={{ padding: '10px 0', borderBottom: `1px solid ${T.border}`, fontSize: 15 }}><b style={{ display: 'block', fontSize: 13, color: { err: T.red, warn: T.amber, ok: T.green }[x.c] }}>{{ err: 'De corectat', warn: 'De verificat', ok: 'În regulă' }[x.c]}</b>{x.t}</div>)}
         {lipsa(P, doc).length > 0 && <><h4 style={{ fontSize: 15, margin: '20px 0 10px' }}>Date care lipsesc</h4><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{lipsa(P, doc).map(f => <button key={f.id} onClick={() => { mergi(f.sect); setTimeout(() => { const e = document.getElementById('d-' + f.id); e?.scrollIntoView({ block: 'center' }); e?.focus() }, 60) }} style={{ ...btn(), textAlign: 'left' }}>{f.l}</button>)}</div></>}</>}
     </div>)
 }

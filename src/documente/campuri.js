@@ -405,7 +405,7 @@ export function fisa(project){
  for(const f of Object.values(CAMP))if(f.v&&v[f.id]===undefined)v[f.id]=f.v;
  const pre={denumire:project.name,beneficiar:project.client,localitate:project.location};
  for(const k in pre)if(v[k]===undefined&&pre[k])v[k]=pre[k];
- return{tip:d.tip||'locuinta',cat:CATEGORII[d.cat]?d.cat:CATEGORII[project.type]?project.type:'arhitectura',ind:citesteInd(d.ind),v,
+ return{tip:d.tip||'locuinta',cat:CATEGORII[d.cat]?d.cat:CATEGORII[project.type]?project.type:'arhitectura',ind:citesteInd(d.ind),sg:d.sg||{},v,
   vecini:VEC.map((n,i)=>({c:'',l:'',d:'',r:n==='Sud'?'stradă':n==='Nord'?'spate':'lateral',...(arr(d.vecini)[i]||{}),n})),
   niv:arr(d.niv).length?arr(d.niv).map(n=>({n:n.n||'',a:n.a||'',cut:!!n.cut,inc:arr(n.inc).map(x=>({n:'',a:'',p:'',...x}))})):[{n:'Parter',a:'',cut:true,inc:[{n:'',a:'',p:''}]}],
   bil:arr(d.bil).length?arr(d.bil).map(b=>({n:'',ex:'',pr:'',...b})):['Construcții','Circulații carosabile și parcaje','Circulații pietonale','Spații verzi','Teren cedat domeniului public'].map(n=>({n,ex:'',pr:''})),
