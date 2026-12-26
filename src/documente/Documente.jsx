@@ -8,6 +8,7 @@ import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 import { coerenta, amprenta, stareText, neatins } from './coerenta.js'
 import Indicatori from './Indicatori.jsx'
 import Profil from './Profil.jsx'
+import Cantitati from './Cantitati.jsx'
 import ActeProiect from '../legislatie/ActeProiect.jsx'
 import { useLegislatie } from '../legislatie/date.js'
 import { inText, toate, stare as stareAct, OK as INVIG, VIITOR } from '../legislatie/acte.js'
@@ -15,7 +16,7 @@ import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
 
 const curat = x => JSON.parse(JSON.stringify(x))
-const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, prof: P.prof, mod: Date.now() })
+const deSalvat = P => curat({ tip: P.tip, v: P.v, vecini: P.vecini, niv: P.niv, bil: P.bil, imob: P.imob, cat: P.cat, ind: P.ind, sg: P.sg, prof: P.prof, cant: P.cant, mod: Date.now() })
 
 export default function Documente({ project, onSave, T, legislatie, onMemorii, onLegislatie }) {
   const { L } = useLegislatie()
@@ -83,6 +84,11 @@ export default function Documente({ project, onSave, T, legislatie, onMemorii, o
               <div style={{ fontSize: 13, fontWeight: 600, color: n ? T.amber : T.green }}>{n ? `${n} date de completat` : 'Complet'}</div>
             </button>)
         })}
+        {P.cat === 'arhitectura' && <button onClick={() => setDoc('cant')} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>Listă de cantități</div>
+          <div style={{ ...mic, margin: '4px 0 10px' }}>Din memoriu, plus câteva măsurători de pe planșe</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Tabel Excel</div>
+        </button>}
         {P.cat === 'urbanism' && <button onClick={() => setDoc('ind')} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
           <div style={{ fontSize: 16, fontWeight: 700 }}>Indicatori urbanistici</div>
           <div style={{ ...mic, margin: '4px 0 10px' }}>POT, CUT și ce este admis: acum, propus și rezultat</div>
@@ -91,11 +97,12 @@ export default function Documente({ project, onSave, T, legislatie, onMemorii, o
         {P.cat === 'urbanism' && <button onClick={() => setDoc('prof')} style={{ ...card, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'inherit' }}>
           <div style={{ fontSize: 16, fontWeight: 700 }}>Profile stradale</div>
           <div style={{ ...mic, margin: '4px 0 10px' }}>Secțiunea străzii, cotată și la scară</div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Imagine PNG</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.accent }}>Imagine PNG sau desen DWG</div>
         </button>}
       </div>
     </div>)
 
+  if (doc === 'cant') return <Cantitati {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} memoriu={() => { setDoc('arh'); setSect(sectiuni('arh', P).find(x => x.f.some(f => f.k === 'niveluri'))?.id || sectiuni('arh', P)[0].id); setMod('date') }} />
   if (doc === 'prof') return <Profil {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} />
   if (doc === 'ind') return <Indicatori {...{ P, schimba, stare, T, inp, btn, card, mic }} inapoi={() => setDoc(null)} />
 
