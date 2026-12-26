@@ -2,7 +2,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII, propus, randuri } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
-import { CULNIV, docWord } from './word.js'
+import { CULNIV, docWord, cuFont } from './word.js'
+import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
+import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 import Indicatori from './Indicatori.jsx'
 import { formularWord } from './cerere.js'
 import { CAMPURI_ACT, actGol, citesteAct, tineAct, cnpGresit } from './act.js'
@@ -172,7 +174,7 @@ export default function Documente({ project, onSave, T }) {
     try {
       let b
       if (OFICIALE.includes(doc)) b = await formularWord(doc, PA)
-      else { const D = await import('docx'); b = await D.Packer.toBlob(docWord(D, compune(doc, P), P, titluDoc(doc, P))) }
+      else { const D = await import('docx'); b = await cuFont(await D.Packer.toBlob(docWord(D, compune(doc, P), P, titluDoc(doc, P)))) }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b)
       a.download = `${[P.v.nr, DOCUMENTE[doc].t].filter(Boolean).join(' - ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, ' ')}.docx`
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
@@ -219,15 +221,15 @@ export default function Documente({ project, onSave, T }) {
 function Foaie({ P, doc, onGol }) {
   const B = useMemo(() => compune(doc, P), [P, doc])
   const R = r => r.map((x, i) => x.m ? <mark key={i} onClick={() => onGol(/completat: (.*)\]/.exec(x.s)?.[1])} style={{ background: '#ffe95c', color: '#000', cursor: 'pointer' }}>{x.s}</mark> : x.b ? <b key={i}>{x.s}</b> : <React.Fragment key={i}>{x.s}</React.Fragment>)
-  const td = { border: '1px solid #9a9a9a', padding: '4px 6px', textAlign: 'left', verticalAlign: 'top', overflowWrap: 'break-word' }, tb = { borderCollapse: 'collapse', width: '100%', marginBottom: 12, fontSize: 13, tableLayout: 'fixed' }, gri = { ...td, background: '#ddd', fontWeight: 700 }
+  const td = { border: '1px solid #9a9a9a', padding: '4px 6px', textAlign: 'left', verticalAlign: 'top', overflowWrap: 'break-word' }, tb = { borderCollapse: 'collapse', width: '100%', marginBottom: 12, fontSize: 13.5, tableLayout: 'fixed' }, gri = { ...td, background: '#ddd', fontWeight: 700 }
   return (
-    <div style={{ background: '#fff', color: '#111', padding: 'clamp(14px,4%,44px)', fontSize: 15, lineHeight: 1.5, fontFamily: '"Century Gothic",Futura,Jost,sans-serif', borderRadius: 4 }}>
+    <div style={{ background: '#fff', color: '#111', padding: 'clamp(14px,4%,44px)', fontSize: 15, lineHeight: 1.5, fontFamily: 'SKB,Calibri,sans-serif', borderRadius: 4 }}><style>{`@font-face{font-family:SKB;src:url(${fontR});font-display:swap}@font-face{font-family:SKB;font-weight:700;src:url(${fontB});font-display:swap}`}</style>
       {doc !== 'cerere' && <div style={{ background: '#e8e8e8', textAlign: 'right', padding: '4px 6px', fontSize: 12 }}><b style={{ display: 'block' }}>{[P.v.nr, P.v.denumire].filter(Boolean).join(' – ')}</b>{[P.v.adresa, P.v.localitate, P.v.judet].filter(Boolean).join(', ')}</div>}
-      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 19, margin: '30px 0' }}>{titluDoc(doc, P)}{doc !== 'cerere' && <div style={{ fontSize: 16, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
+      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 27, lineHeight: 1.2, margin: '30px 0' }}>{titluDoc(doc, P)}{doc !== 'cerere' && <div style={{ fontSize: 18, color: '#7a1f2b', marginTop: 8 }}>{P.v.denumire}</div>}</div>
       {B.map((b, i) => {
-        if (b.t === 'h1') return <h3 key={i} style={{ fontSize: 18, margin: '24px 0 10px' }}>{b.n} {b.s}</h3>
-        if (b.t === 'h2') return <h4 key={i} style={{ fontSize: 14, background: '#ddd', padding: '3px 6px', margin: '16px 0 8px' }}>{b.n} {b.s}</h4>
-        if (b.t === 'p' || b.t === 'pc') return <p key={i} style={{ margin: '0 0 8px', whiteSpace: 'pre-line', overflowWrap: 'anywhere', textAlign: b.t === 'pc' ? 'center' : undefined }}>{R(b.r)}</p>
+        if (b.t === 'h1') return <h3 key={i} style={{ fontSize: 23, lineHeight: 1.2, margin: '28px 0 10px' }}>{b.n} {b.s}</h3>
+        if (b.t === 'h2') return <h4 key={i} style={{ fontSize: 18, lineHeight: 1.3, background: '#ddd', padding: '3px 6px', margin: '16px 0 8px' }}>{b.n} {b.s}</h4>
+        if (b.t === 'p' || b.t === 'pc') return <p key={i} style={{ margin: '0 0 8px', fontSize: b.r.length === 1 && b.r[0].b ? 16.5 : undefined, whiteSpace: 'pre-line', overflowWrap: 'anywhere', textAlign: b.t === 'pc' ? 'center' : undefined }}>{R(b.r)}</p>
         if (b.t === 'chk') return <div key={i} style={{ margin: '0 0 10px' }}>{b.items.map((x, j) => <div key={j} style={{ fontWeight: x.on ? 700 : 400 }}>{x.on ? '☒' : '☐'} {x.s}</div>)}</div>
         if (b.t === 'ul') return <ul key={i} style={{ paddingLeft: 22, margin: '0 0 10px' }}>{b.rows.map((x, j) => <li key={j}>{x}</li>)}</ul>
         if (b.t === 'kv') return <table key={i} style={tb}><tbody>{b.rows.map(([l, r], j) => <tr key={j}><td style={{ ...td, width: '38%', background: '#f4f4f4' }}>{l}</td><td style={{ ...td, fontWeight: r.some(x => x.m) ? 400 : 700 }}>{R(r)}</td></tr>)}</tbody></table>
