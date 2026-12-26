@@ -13,10 +13,10 @@ export function docWord(D,B,P,titlu,cerere){
  for(const b of B){
   if(b.t==='h1')out.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun((b.n?b.n+' ':'')+b.s)]}));
   else if(b.t==='h2')out.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,shading:{type:D.ShadingType.CLEAR,color:'auto',fill:'DDDDDD'},children:[new D.TextRun(b.n+'  '+b.s)]}));
-  else if(b.t==='p'){const L=[[]];b.r.forEach(r=>r.s.split('\n').forEach((s,i)=>{if(i)L.push([]);L[L.length-1].push({...r,s})}));const kn=B[B.indexOf(b)+1]?.t==='semn';L.forEach((l,i)=>out.push(new D.Paragraph({keepNext:kn,keepLines:kn,alignment:D.AlignmentType.JUSTIFIED,spacing:{after:i<L.length-1?40:120,line:288},children:l.map(r=>R(r))})))}
+  else if(b.t==='p'){const L=[[]];b.r.forEach(r=>r.s.split('\n').forEach((s,i)=>{if(i)L.push([]);L[L.length-1].push({...r,s})}));const nx=B[B.indexOf(b)+1]?.t,kn=nx==='semn'||b.r.length===1&&!!b.r[0].b||nx==='ul'&&/:$/.test(b.r[b.r.length-1].s);L.forEach((l,i)=>out.push(new D.Paragraph({keepNext:kn,keepLines:kn,alignment:D.AlignmentType.JUSTIFIED,spacing:{after:i<L.length-1?40:120,line:288},children:l.map(r=>R(r))})))}
   else if(b.t==='pc')out.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:100},children:b.r.map(r=>R(r))}));
   else if(b.t==='chk')b.items.forEach(x=>out.push(new D.Paragraph({spacing:{after:30},indent:{left:240},children:[new D.TextRun({text:(x.on?'☒ ':'☐ ')+x.s,bold:x.on})]})));
-  else if(b.t==='ul')b.rows.forEach(s=>out.push(new D.Paragraph({numbering:{reference:'l',level:0},spacing:{after:60},children:[new D.TextRun(s)]})));
+  else if(b.t==='ul')b.rows.forEach(s=>out.push(new D.Paragraph({numbering:{reference:'l',level:0},spacing:{after:60,line:264},children:[new D.TextRun(s)]})));
   else if(b.t==='kv'){const c=[3400,W-3400];out.push(tab(c,b.rows.map(([l,r])=>rd([cel([{s:l}],c[0],{fill:'F4F4F4'}),cel(r,c[1],{bold:true})]))),sp())}
   else if(b.t==='tab'){const c=b.w.map(x=>Math.floor(W*x/100));out.push(tab(c,[rd(b.cap.map((s,i)=>cel([{s}],c[i],{kn:1,fill:'DDDDDD',bold:true})),{tableHeader:true}),...b.rows.map((q,k)=>rd(q.map((x,i)=>cel(typeof x==='string'?[{s:x}]:x,c[i],{kn:b.rows.length<15&&k<b.rows.length-1}))))]),sp())}
   else if(b.t==='niv'){const c=[4700,2900,W-7600],rs=[rd([cel([{s:'Încăpere'}],c[0],{kn:1,fill:'BFBFBF',bold:true}),cel([{s:'Pardoseală'}],c[1],{kn:1,fill:'BFBFBF',bold:true}),cel([{s:'Arie utilă (mp)'}],c[2],{kn:1,fill:'BFBFBF',bold:true,right:1})],{tableHeader:true})];

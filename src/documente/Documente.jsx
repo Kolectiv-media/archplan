@@ -1,6 +1,6 @@
 // Fila „Documente”: datele se scriu o dată pe proiect și ajung în toate documentele
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII } from './campuri.js'
+import { TIPURI, DOCUMENTE, CAMP, fisa, sectiuni, activ, lipsa, val, OFICIALE, IMOBIL, titluDoc, CATEGORII, propus, randuri } from './campuri.js'
 import { compune, verificari, calc, fmt, num } from './compune.js'
 import { CULNIV, docWord } from './word.js'
 import Indicatori from './Indicatori.jsx'
@@ -151,7 +151,12 @@ export default function Documente({ project, onSave, T }) {
           {o.map(x => { const c = g ? g + ': ' + x : x, on = a.includes(c); return <label key={x} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 40, fontSize: 14 }}><input type="checkbox" checked={on} onChange={() => set((on ? a.filter(y => y !== c) : [...a, c]).join('|'))} style={{ width: 20, height: 20, flex: 'none' }} />{x}</label> })}</div>)}
         {f.h && <div style={mic}>{f.h}</div>}{nota}
       </fieldset>) }
-    const sug = typeof f.sug === 'function' ? f.sug(P.v) : f.sug
+    if (f.k === 'tabel') { const Q = String(v).split('\n').filter(r => r !== '').map(r => r.split('|')), pune = q => set(q.map(r => f.cap.map((_, i) => (r[i] || '').replace(/[|\n]/g, ' ')).join('|')).join('\n')); return (
+      <div key={k} style={{ marginBottom: 18 }}><h4 style={{ fontSize: 15, margin: '18px 0 4px' }}>{f.l}<span style={{ ...mic, fontWeight: 400 }}> (opțional)</span></h4>{f.h && <div style={{ ...mic, marginBottom: 8 }}>{f.h}</div>}
+        {Q.map((r, a) => <div key={a} style={{ ...card, marginBottom: 8, ...doi }}>{f.cap.map((c, i) => <div key={i} style={{ gridColumn: f.w[i] > 34 ? '1/3' : undefined }}>{mini(`${id}-${a}-${i}`, c, f.w[i] > 34 ? <textarea id={`${id}-${a}-${i}`} rows={2} value={r[i] || ''} onChange={e => pune(Q.map((q, z) => z === a ? Object.assign([...q], { [i]: e.target.value }) : q))} style={{ ...inp, resize: 'vertical' }} /> : <input id={`${id}-${a}-${i}`} value={r[i] || ''} onChange={e => pune(Q.map((q, z) => z === a ? Object.assign([...q], { [i]: e.target.value }) : q))} style={inp} />)}</div>)}
+          <button onClick={() => pune(Q.filter((_, z) => z !== a))} style={{ ...btn(), justifySelf: 'start' }}>Șterge rândul</button></div>)}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => pune([...Q, f.cap.map(() => '')])} style={btn()}>Adaugă rând</button>{!Q.length && propus(f, P) && <button onClick={() => set(propus(f, P))} style={btn()}>Folosește tabelul propus</button>}</div></div>) }
+    const sug = propus(f, P)
     return (
       <div key={k} style={{ marginBottom: 16 }}>{eticheta(id, f.l, !f.r && f.k !== 'sel')}
         {f.k === 'area' ? <textarea id={id} value={v} onChange={e => set(e.target.value)} rows={Math.min(10, Math.max(2, String(v).split('\n').length, Math.ceil(String(v).length / 60)))} style={{ ...inp, resize: 'vertical' }} />
@@ -189,9 +194,12 @@ export default function Documente({ project, onSave, T }) {
       {mod === 'date' && <>
         {eticheta('d-sect', 'Secțiunea')}
         <select id="d-sect" value={s.id} onChange={e => mergi(e.target.value)} style={{ ...inp, fontWeight: 600 }}>
-          {S.map((x, j) => { const n = lipsa(P, doc, x.id).length; return <option key={x.id} value={x.id}>{j + 1}. {x.t}{n ? ` – ${n} de completat` : ' – complet'}</option> })}
+          {S.map((x, j) => { const n = lipsa(P, doc, x.id).length, lg = x.f.filter(f => f.lung), g = lg.filter(f => String(P.v[f.id] ?? '').trim()).length; return <option key={x.id} value={x.id}>{j + 1}. {x.t}{n ? ` – ${n} de completat` : lg.length ? ` – ${g} din ${lg.length}` : ' – complet'}</option> })}
         </select>
         {(doc === 'arh' || s.id === 'ac_mem') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '12px 0 0' }}>{Object.entries(TIPURI).map(([k, l]) => <button key={k} aria-pressed={P.tip === k} onClick={() => schimba(n => { n.tip = k })} style={btn(P.tip === k)}>{l}</button>)}</div>}
+        {s.f.some(f => f.lung) && <div style={{ ...card, marginTop: 14 }}>
+          <div style={{ fontSize: 14, marginBottom: 10 }}>Câmpurile de aici sunt opționale și apar în memoriu doar dacă sunt completate. Textele propuse sunt generale: citește-le și adaptează-le proiectului.</div>
+          {(() => { const L = s.f.filter(f => f.lung && f.sug && activ(f, P) && !String(P.v[f.id] ?? '').trim() && propus(f, P)); return L.length ? <button onClick={() => schimba(n => { L.forEach(f => { n.v[f.id] = propus(f, P) }) })} style={btn(true)}>Completează {L.length} texte propuse</button> : <div style={mic}>Textele propuse sunt completate.</div> })()}</div>}
         <div style={{ marginTop: 18 }}>{s.f.map(camp)}</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
           {i ? <button onClick={() => mergi(S[i - 1].id)} style={btn()}>Înapoi</button> : <span />}

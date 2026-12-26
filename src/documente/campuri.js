@@ -2,6 +2,8 @@
 // k: tip control; r: obligatoriu; ty: doar pentru aceste tipuri; ex: doar la intervenții pe construcții existente;
 // cand: condiție; sug: text propus. În secțiuni, un text simplu trimite la un câmp definit în altă parte.
 import {citesteInd} from './ind-date.js';
+import {ARH_DET} from './detaliu-arh.js';
+import {PUD_DET} from './detaliu-pud.js';
 import {AUTO,LUCRARI_AC,ANEXE_AC,UTIL_AC,areEx,interv} from './autorizare-auto.js';
 export const FOC_NOU='P 118/1-2025',FOC_VECHI='P 118-1999, proiect exceptat';
 export const TIPURI={locuinta:'Locuință',hala:'Hală',birouri:'Birouri',comercial:'Spațiu comercial / alt tip'};
@@ -16,7 +18,9 @@ const ARH=[
  {id:'beneficiar',l:'Beneficiar',k:'text',r:1,cu:1},
  {id:'proiectant',l:'Proiectant general',k:'text',r:1,v:'Studio Office Kolectiv SRL'},
  {id:'arhitect',l:'Întocmit (arhitect)',k:'text',r:1},
- {id:'sef',l:'Șef de proiect',k:'text'}]},
+ {id:'sef',l:'Șef de proiect',k:'text'},
+ {id:'a_scrise',l:'Borderou: piese scrise (câte una pe rând)',k:'area',sug:'Memoriu tehnic de arhitectură\nCertificatul de urbanism și documentele anexă\nAvize și acorduri\nStudiu geotehnic\nReferate de verificare\nDeviz general'},
+ {id:'a_planse',l:'Borderou: piese desenate (câte una pe rând)',k:'area',sug:v=>['A01 Plan de încadrare în zonă','A02 Plan de situație, scara 1:500 sau 1:200',...(/^\s*(s|d)\b/i.test(v.regim||'')?['A03 Plan subsol, scara 1:100']:[]),'Planuri de nivel, scara 1:100','Plan învelitoare, scara 1:100','Secțiuni, scara 1:100','Fațade, scara 1:100','Plan și detalii împrejmuire'].join('\n')}]},
 {id:'cu',t:'Certificat de urbanism',f:[
  {g:'Identificare'},
  {id:'cu_nr',l:'Număr CU',k:'text',r:1,cu:1},
@@ -367,25 +371,27 @@ const ALTE=[
  {id:'r_alte',cand:areRlu,l:'Alte prevederi',k:'area'},
  {id:'p_planse',l:'Piese desenate (câte una pe rând)',k:'area',r:1,sug:v=>puzNou(v)?'1 Încadrare în PUG\n2 Situația existentă și disfuncționalități\n3 Reglementări urbanistice\n4 Reglementări privind echiparea edilitară\n5 Proprietatea asupra terenurilor și obiective de utilitate publică\nDocumentar fotografic':pudNou(v)?'1 Încadrare, scara 1:5.000 sau 1:10.000\n2 Situația existentă, scara 1:500 sau 1:1.000\n3 Reglementări urbanistice, scara 1:500 sau 1:1.000\n4 Reglementări edilitare, scara 1:500 sau 1:1.000\n5 Obiective de utilitate publică, scara 1:500 sau 1:1.000\n6 Ilustrare urbanistică, cu cel puțin două variante la faza preliminară':'U01 Încadrare în PUG\nU02 Situația existentă\nU03 Reglementări urbanistice\nU04 Regim juridic și circulația terenurilor\nU05 Echipare edilitară\nU06 Plan de situație'}]}
 ];
+ALTE.push(...PUD_DET.map(x=>({...x,cand:pudNou})));
+const ARHD=[...ARH,...ARH_DET];
 const def=x=>typeof x==='object'&&x.id&&!x.ref;
-const BAZA=new Map([...ARH.flatMap(s=>s.f.filter(def).map(f=>({...f,ex:s.ex}))),...ALTE.flatMap(s=>s.f.filter(def))].map(f=>[f.id,f]));
+const BAZA=new Map([...ARHD.flatMap(s=>s.f.filter(def).map(f=>({...f,ex:s.ex}))),...ALTE.flatMap(s=>s.f.filter(def))].map(f=>[f.id,f]));
 export const CAMP=Object.fromEntries(BAZA);
 const rez=(x,s)=>typeof x==='string'?CAMP[x]:x.ref?{...CAMP[x.id],...x}:x.id?{...x,ex:s.ex}:x;
-export const SECTIUNI=[...ARH,...ALTE].map(s=>({...s,f:s.f.map(x=>rez(x,s))}));
+export const SECTIUNI=[...ARHD,...ALTE].map(s=>({...s,f:s.f.map(x=>rez(x,s))}));
 const S=Object.fromEntries(SECTIUNI.map(s=>[s.id,s]));
 export const DOCUMENTE={
  cerere:{t:'Cerere certificat de urbanism',d:'Formularul oficial F_CU_04, completat în Word',s:['sol','imob','cerere'],titlu:'CERERE'},
  memcu:{t:'Memoriu pentru certificatul de urbanism',d:'Descrierea investiției, anexă la cerere',s:['proiect','imob','inv'],titlu:'MEMORIU JUSTIFICATIV PENTRU OBȚINEREA CERTIFICATULUI DE URBANISM'},
- arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARH.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
+ arh:{t:'Memoriu tehnic de arhitectură',d:'Pentru autorizația de construire',s:ARHD.map(s=>s.id),titlu:'MEMORIU TEHNIC DE ARHITECTURĂ'},
  ac:{t:'Cerere autorizație de construire și anexă',d:'Formularul oficial F_A_01, completat din memoriul de arhitectură',s:['ac_mem','ac_cer','ac_ech','ac_anx','ac_fisa','ac_cap','sol','imob'],titlu:'CERERE'},
- pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, după Ordinul 1.022/2026',s:['pud_gen','cu','pud_ex','pud_prop','pud_rlu'],titlu:'MEMORIU GENERAL'}};
+ pud:{t:'Memoriu general de urbanism',d:'PUD sau PUZ, după Ordinul 1.022/2026',s:['pud_gen','cu','pud_ex','pud_prop',...PUD_DET.map(x=>x.id),'pud_rlu'],titlu:'MEMORIU GENERAL'}};
 export const CATEGORII={arhitectura:{t:'Arhitectură',d:['cerere','memcu','arh','ac']},urbanism:{t:'Urbanism',d:['cerere','memcu','pud']},design:{t:'Design interior',d:[]}};
 export const activ=(f,P)=>(!f.ty||f.ty.includes(P.tip))&&(!f.ex||P.v.lucrare!==NOU)&&(!f.cand||f.cand(P.v));
 // Datele imobilului care apar în memoriu, dar nu și în formularul cererii
 export const OFICIALE=['cerere','ac'];
 const DOAR_PROPUS=['lucrare','functiune','regim','h_cor','h_tot','ac','cta','l_unitati','parcare','s_verde','niveluri','vecini'];
 const DOAR_MEMORIU=['act','folosinta','sarcini','forma','initial','acces'];
-export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>OFICIALE.includes(doc)&&id==='imob'?{...S[id],f:S[id].f.filter(f=>f.k!=='vecini'&&(!DOAR_MEMORIU.includes(f.id)||doc==='ac'&&f.id==='sarcini'))}:doc==='ac'&&id==='ac_mem'&&desf(P.v)?{...S[id],f:S[id].f.filter(f=>!DOAR_PROPUS.includes(f.id||f.k))}:S[id]).filter(s=>!s.ex||P.v.lucrare!==NOU);
+export const sectiuni=(doc,P)=>DOCUMENTE[doc].s.map(id=>OFICIALE.includes(doc)&&id==='imob'?{...S[id],f:S[id].f.filter(f=>f.k!=='vecini'&&(!DOAR_MEMORIU.includes(f.id)||doc==='ac'&&f.id==='sarcini'))}:doc==='ac'&&id==='ac_mem'&&desf(P.v)?{...S[id],f:S[id].f.filter(f=>!DOAR_PROPUS.includes(f.id||f.k))}:S[id]).filter(s=>(!s.ex||P.v.lucrare!==NOU)&&(!s.cand||s.cand(P.v)));
 const gol=x=>!String(x??'').trim();
 // Valoarea scrisă sau, dacă nu e scrisă, cea dedusă din memoriu
 export const val=(f,P)=>P.v[f.id]??(f.auto?f.auto(P):'');
@@ -407,3 +413,7 @@ export function fisa(project){
   src:{},ok:{},nec:[],mod:d.mod||0}}
 
 export const titluDoc=(doc,P)=>doc==='pud'&&pudNou(P.v)?'MEMORIU JUSTIFICATIV':DOCUMENTE[doc].titlu;
+
+// Textul propus pentru un câmp, pornind de la datele proiectului
+export const propus=(f,P)=>String((typeof f.sug==='function'?f.sug(P.v,P):f.sug)||'');
+export const randuri=x=>String(x||'').split('\n').map(r=>r.split('|')).filter(r=>r.some(c=>c.trim()));
