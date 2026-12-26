@@ -1,7 +1,7 @@
 // Instrumentul „Profile stradale”: listă de elemente → planșă la scară → PNG
 import React, { useState, useMemo } from 'react'
 import { ELEMENTE, STRATURI, NUME_STRAT, MODELE, profil, profilNou, cheieStrat, latime, nr } from './profil.js'
-import { MASINI } from './siluete.js'
+import { MASINI } from './masini.js'
 import fontR from '../oferte/assets/Barlow-Regular.ttf?url'
 import fontB from '../oferte/assets/Barlow-Bold.ttf?url'
 

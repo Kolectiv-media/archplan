@@ -1,5 +1,6 @@
 // Profil transversal tip, pe planșă A3, la scară reală. Unitățile desenului sunt milimetri pe hârtie.
-import { MASINI, masina, OAMENI, biciclist, arbore } from './siluete.js'
+import { OAMENI, biciclist, arbore } from './siluete.js'
+import { MASINI, masina } from './masini.js'
 export const ELEMENTE = {
   trotuar: { l: 'Trotuar', w: '1,50' }, banda: { l: 'Bandă de circulație', s: 'Bandă', w: '3,00', car: 1 }, verde: { l: 'Spațiu verde', w: '1,50' }, bici: { l: 'Pistă biciclete', w: '1,50' }, parcare: { l: 'Parcare', w: '2,50', car: 1 },
   acost: { l: 'Acostament', w: '0,75', jos: 1 }, sant: { l: 'Șanț', w: '1,20', jos: 1 }, rigola: { l: 'Rigolă', w: '0,50', jos: 1 }, mediana: { l: 'Zonă mediană', w: '1,50', car: 1 }, siguranta: { l: 'Zonă de siguranță', w: '0,50' } }
