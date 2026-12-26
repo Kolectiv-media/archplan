@@ -72,7 +72,7 @@ export function profil(D) {
     else { const R = ['']; for (const q of e.nume.split(' ')) { const t = (R[R.length - 1] + ' ' + q).trim(); if (t.length * 11 > w - 8 && R[R.length - 1]) R.push(q); else R[R.length - 1] = t } R.forEach((t, i) => text(c, Y + 18 + i * 25, t, { s })); inalt = Math.max(inalt, R.length * 25 + 12) } }
   Y += inalt + 42; for (const X of [0, ...E.map(e => e.b)]) lin(X, TER + 58, X, Y - 16, 'stroke-width="1" stroke-opacity=".35"')
   for (const e of E) cota(e.a, e.b, Y, f(e.m)); Y += 62
-  if (are && (ci > 0 || cj < E.length - 1)) { if (ci > 1 || ci === 1) cota(0, ca, Y, f(ca / 100)); cota(ca, cb, Y, `Carosabil ${f((cb - ca) / 100)}`, { b: 1 }); if (cb < W) cota(cb, W, Y, f((W - cb) / 100)); Y += 62 }
+  if (are && (ci > 0 || cj < E.length - 1)) { if (ci > 1 || ci === 1) cota(0, ca, Y, f(ca / 100)); cota(ca, cb, Y, `${E.some(e => e.t === 'parcare') ? 'Carosabil și parcare' : 'Carosabil'} ${f((cb - ca) / 100)}`, { b: 1 }); if (cb < W) cota(cb, W, Y, f((W - cb) / 100)); Y += 62 }
   if (are) { cota(0, ax, Y, `${f(ax / 100)} până la ax`); cota(ax, W, Y, `${f((W - ax) / 100)} până la ax`); Y += 62 }
   cota(0, W, Y, `Între limitele de proprietate ${f(tot)} m`, { b: 1, s: 28 })
   const yax = Y
